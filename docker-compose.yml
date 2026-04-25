@@ -1,0 +1,36 @@
+version: "3.9"
+x-common-env: &common-env
+  FPGA_FI_HOME: /opt/fpga-fi-framework
+  FPGA_FI_RESULTS: /workspace/results
+  FPGA_FI_DESIGNS: /workspace/designs
+  FPGA_FI_CONFIG: /opt/fpga-fi-framework/config
+x-common-volumes: &common-volumes
+  - ./results:/workspace/results
+  - ./designs:/workspace/designs:ro
+  - ./config:/opt/fpga-fi-framework/config
+services:
+  fi-runner:
+    build: {context: ., dockerfile: Dockerfile}
+    image: fpga-fi-framework:latest
+    environment: {<<: *common-env, FI_MODE: campaign, FI_FAULT_MODEL: seu, FI_TARGET_CORE: riscv-rv32i, FI_PLATFORM: yosys-ice40, FI_NUM_FAULTS: 10000, FI_SEED: 42}
+    volumes: *common-volumes
+    command: python3 /opt/fpga-fi-framework/scripts/run_campaign.py --fault-model seu --target riscv-rv32i --platform yosys-ice40 --num-faults 10000 --seed 42 --output /workspace/results
+  fi-dashboard:
+    build: {context: ., dockerfile: Dockerfile}
+    image: fpga-fi-framework:latest
+    environment: {<<: *common-env, FI_MODE: dashboard}
+    volumes: *common-volumes
+    ports: ["8080:8080"]
+    command: python3 /opt/fpga-fi-framework/scripts/dashboard_server.py --host 0.0.0.0 --port 8080 --results-dir /workspace/results
+  fi-validation:
+    build: {context: ., dockerfile: Dockerfile}
+    image: fpga-fi-framework:latest
+    environment: {<<: *common-env, FI_MODE: validation}
+    volumes: *common-volumes
+    command: python3 /opt/fpga-fi-framework/scripts/validate_results.py --results-dir /workspace/results --output /workspace/results/validation_report.json
+  fi-smoke-test:
+    build: {context: ., dockerfile: Dockerfile}
+    image: fpga-fi-framework:latest
+    environment: {<<: *common-env, FI_MODE: smoke-test}
+    volumes: *common-volumes
+    command: python3 /opt/fpga-fi-framework/scripts/smoke_test.py --num-faults 100 --quick

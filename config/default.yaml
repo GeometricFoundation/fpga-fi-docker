@@ -1,0 +1,21 @@
+framework:
+  version: "2.4.1"
+fault_injection:
+  default_model: "seu"
+  models:
+    seu: {description: "Single Event Upset", detection_target: 99.5, max_area_overhead_pct: 5.0}
+    bit-flip: {description: "Bit-flip", detection_target: 98.5, max_area_overhead_pct: 5.0}
+    timing: {description: "Timing", detection_target: 97.0, max_area_overhead_pct: 7.0}
+  campaign: {num_faults: 10000, seed: 42}
+platforms:
+  yosys-ice40: {synthesis_tool: yosys, pnr_tool: nextpnr-ice40, device: ice40-hx8k, open_source: true, total_config_bits: 102400}
+  vivado-zynq: {synthesis_tool: vivado, device: xc7z020clg484-1, open_source: false, total_config_bits: 342000}
+  quartus-cyclone: {synthesis_tool: quartus, device: 5CSEMA5F31C6, open_source: false, total_config_bits: 318000}
+target_cores:
+  riscv-rv32i: {name: "RISC-V RV32I", base_luts: 24580}
+  riscv-rv64i: {name: "RISC-V RV64I", base_luts: 32100}
+  picorv32: {name: "PicoRV32", base_luts: 8200}
+  ibex: {name: "IBEX", base_luts: 15800}
+  vexriscv: {name: "VexRiscv", base_luts: 18200}
+validation: {pass_threshold: 99.5, warn_threshold: 97.0, min_sample_size: 1000}
+dashboard: {host: "0.0.0.0", port: 8080, auto_refresh_sec: 5}

@@ -1,0 +1,9 @@
+results/
+designs/
+*.pyc
+__pycache__/
+.git
+.env
+*.swp
+.vscode/
+.idea/
