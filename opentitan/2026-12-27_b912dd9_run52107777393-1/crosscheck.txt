@@ -1,0 +1,4 @@
+fault-free traces: b0a045df0ae8e6e8 b0a045df0ae8e6e8
+refresh=0: 2000 faults, 217 change an output, 0 disagreements, 0 not reachable
+fault-free traces: ee3b8aa115da1fd4 ee3b8aa115da1fd4
+refresh=1: 2000 faults, 194 change an output, 0 disagreements, 0 not reachable

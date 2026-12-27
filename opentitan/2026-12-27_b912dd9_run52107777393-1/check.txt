@@ -1,0 +1,6 @@
+flip-flops: Yosys 1854, driver 1854
+groups: {'alert sender': 25, 'target output': 9, 'gateway': 444, 'input synchroniser': 444, 'bus interface': 41, 'enable': 222, 'pending, read-only copy': 222, 'software interrupt': 1, 'priority': 444, 'threshold': 2}
+fault-free run: {'start': '81', 'end': '4081', 'traffic': '2500', 'served': '63', 'trace': 'b0a045df0ae8e6e8'}
+enable bits flipped: 221, of sources with requests: 27
+integrity latch: ['181', 'u_dut.u_reg.err_q', '0', 'latent', '1']  software interrupt: ['181', 'u_dut.u_reg.u_msip0.q', '0', 'spurious', '0']
+all checks passed

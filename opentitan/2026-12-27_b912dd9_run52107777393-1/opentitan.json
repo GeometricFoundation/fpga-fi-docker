@@ -1,0 +1,791 @@
+{
+  "schema": "fpga-fi-opentitan/v1",
+  "data_origin": "simulation",
+  "design": {
+    "name": "OpenTitan RV_PLIC, Earl Grey configuration",
+    "repository": "lowRISC/opentitan",
+    "commit": "33741b2936d0e9f2f9b5394cabd9daf6dc861fe0",
+    "sources_sha256": "0727de96a002aed525c770625f9a995d3b13528c63293e8eeffa0882ee0543b3"
+  },
+  "tools": {
+    "sv2v": "v0.0.13",
+    "yosys": "Yosys 0.33 (git sha1 2584903a060)"
+  },
+  "harness_sha256": {
+    "driver.cpp": "57b5d14f424939b6b5ca0b8c534c560d69b9fb88636019d2101c58b6a5e44eae",
+    "harness.sv": "ddd3747decec9d2052869c3c8d9312d52adedff7072893eb07c0f03367d6ff23",
+    "run.py": "52b16a2b4ff02c5e2a14c41fc3497eadcb2f0a917ea1b73abd9d99ce32d0d302",
+    "build.py": "a5dc7933c85c74f5d31406191265ca4ca25121d5433ec5ce612ba8025f7a5f9f"
+  },
+  "fault_model": "one bit flip in one flip-flop",
+  "flip_flops": 1854,
+  "results": [
+    {
+      "seed": 42,
+      "firmware": "baseline",
+      "requests": 63,
+      "fault_space": 4635000,
+      "injected": 200000,
+      "fault_free_trace": "b0a045df0ae8e6e8",
+      "outcomes": {
+        "hang": 2,
+        "latent": 151600,
+        "latent+alarm": 1159,
+        "lost": 5051,
+        "masked": 30970,
+        "masked+alarm": 202,
+        "reordered": 1150,
+        "spurious": 9866
+      },
+      "silent_lost": {
+        "count": 5053,
+        "rate": 0.025265,
+        "interval": [
+          0.024601,
+          0.025947
+        ]
+      },
+      "silent_spurious": {
+        "count": 9866,
+        "rate": 0.04933,
+        "interval": [
+          0.04841,
+          0.050267
+        ]
+      },
+      "failures_with_alarm": 0,
+      "groups": {
+        "priority": {
+          "flip_flops": 444,
+          "injected": 47714,
+          "outcomes": {
+            "latent": 45490,
+            "lost": 1118,
+            "reordered": 1106
+          }
+        },
+        "enable": {
+          "flip_flops": 222,
+          "injected": 24228,
+          "outcomes": {
+            "latent": 22348,
+            "lost": 1880
+          }
+        },
+        "threshold": {
+          "flip_flops": 2,
+          "injected": 193,
+          "outcomes": {
+            "latent": 7,
+            "lost": 186
+          }
+        },
+        "software interrupt": {
+          "flip_flops": 1,
+          "injected": 107,
+          "outcomes": {
+            "spurious": 107
+          }
+        },
+        "pending, read-only copy": {
+          "flip_flops": 222,
+          "injected": 24029,
+          "outcomes": {
+            "masked": 24029
+          }
+        },
+        "gateway": {
+          "flip_flops": 444,
+          "injected": 47743,
+          "outcomes": {
+            "latent": 42406,
+            "lost": 1840,
+            "masked": 179,
+            "reordered": 1,
+            "spurious": 3317
+          }
+        },
+        "input synchroniser": {
+          "flip_flops": 444,
+          "injected": 47862,
+          "outcomes": {
+            "latent": 41030,
+            "masked": 429,
+            "reordered": 42,
+            "spurious": 6361
+          }
+        },
+        "target output": {
+          "flip_flops": 9,
+          "injected": 973,
+          "outcomes": {
+            "masked": 951,
+            "reordered": 1,
+            "spurious": 21
+          }
+        },
+        "alert sender": {
+          "flip_flops": 25,
+          "injected": 2679,
+          "outcomes": {
+            "latent": 205,
+            "latent+alarm": 1046,
+            "masked": 1227,
+            "masked+alarm": 201
+          }
+        },
+        "bus interface": {
+          "flip_flops": 41,
+          "injected": 4472,
+          "outcomes": {
+            "hang": 2,
+            "latent": 114,
+            "latent+alarm": 113,
+            "lost": 27,
+            "masked": 4155,
+            "masked+alarm": 1,
+            "spurious": 60
+          }
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "firmware": "refresh",
+      "requests": 63,
+      "fault_space": 4635000,
+      "injected": 200000,
+      "fault_free_trace": "ee3b8aa115da1fd4",
+      "outcomes": {
+        "hang": 5,
+        "latent": 124566,
+        "latent+alarm": 1159,
+        "lost": 1868,
+        "masked": 59863,
+        "masked+alarm": 208,
+        "reordered": 2470,
+        "spurious": 9861
+      },
+      "silent_lost": {
+        "count": 1873,
+        "rate": 0.009365,
+        "interval": [
+          0.008961,
+          0.009787
+        ]
+      },
+      "silent_spurious": {
+        "count": 9861,
+        "rate": 0.049305,
+        "interval": [
+          0.048385,
+          0.050241
+        ]
+      },
+      "failures_with_alarm": 0,
+      "groups": {
+        "priority": {
+          "flip_flops": 444,
+          "injected": 47714,
+          "outcomes": {
+            "latent": 40812,
+            "masked": 5665,
+            "reordered": 1237
+          }
+        },
+        "enable": {
+          "flip_flops": 222,
+          "injected": 24228,
+          "outcomes": {
+            "masked": 23190,
+            "reordered": 1038
+          }
+        },
+        "threshold": {
+          "flip_flops": 2,
+          "injected": 193,
+          "outcomes": {
+            "masked": 42,
+            "reordered": 151
+          }
+        },
+        "software interrupt": {
+          "flip_flops": 1,
+          "injected": 107,
+          "outcomes": {
+            "spurious": 107
+          }
+        },
+        "pending, read-only copy": {
+          "flip_flops": 222,
+          "injected": 24029,
+          "outcomes": {
+            "masked": 24029
+          }
+        },
+        "gateway": {
+          "flip_flops": 444,
+          "injected": 47743,
+          "outcomes": {
+            "latent": 42405,
+            "lost": 1840,
+            "masked": 182,
+            "reordered": 1,
+            "spurious": 3315
+          }
+        },
+        "input synchroniser": {
+          "flip_flops": 444,
+          "injected": 47862,
+          "outcomes": {
+            "latent": 41030,
+            "masked": 429,
+            "reordered": 42,
+            "spurious": 6361
+          }
+        },
+        "target output": {
+          "flip_flops": 9,
+          "injected": 973,
+          "outcomes": {
+            "masked": 953,
+            "reordered": 1,
+            "spurious": 19
+          }
+        },
+        "alert sender": {
+          "flip_flops": 25,
+          "injected": 2679,
+          "outcomes": {
+            "latent": 205,
+            "latent+alarm": 1046,
+            "masked": 1227,
+            "masked+alarm": 201
+          }
+        },
+        "bus interface": {
+          "flip_flops": 41,
+          "injected": 4472,
+          "outcomes": {
+            "hang": 5,
+            "latent": 114,
+            "latent+alarm": 113,
+            "lost": 28,
+            "masked": 4146,
+            "masked+alarm": 7,
+            "spurious": 59
+          }
+        }
+      }
+    },
+    {
+      "seed": 43,
+      "firmware": "baseline",
+      "requests": 69,
+      "fault_space": 4635000,
+      "injected": 200000,
+      "fault_free_trace": "1db154cc85f168be",
+      "outcomes": {
+        "hang": 6,
+        "latent": 150729,
+        "latent+alarm": 1181,
+        "lost": 5625,
+        "masked": 30722,
+        "masked+alarm": 207,
+        "reordered": 1433,
+        "spurious": 10097
+      },
+      "silent_lost": {
+        "count": 5631,
+        "rate": 0.028155,
+        "interval": [
+          0.027454,
+          0.028873
+        ]
+      },
+      "silent_spurious": {
+        "count": 10097,
+        "rate": 0.050485,
+        "interval": [
+          0.049555,
+          0.051432
+        ]
+      },
+      "failures_with_alarm": 0,
+      "groups": {
+        "priority": {
+          "flip_flops": 444,
+          "injected": 47719,
+          "outcomes": {
+            "latent": 44998,
+            "lost": 1344,
+            "reordered": 1377
+          }
+        },
+        "enable": {
+          "flip_flops": 222,
+          "injected": 23775,
+          "outcomes": {
+            "latent": 21768,
+            "lost": 2007
+          }
+        },
+        "threshold": {
+          "flip_flops": 2,
+          "injected": 218,
+          "outcomes": {
+            "latent": 13,
+            "lost": 205
+          }
+        },
+        "software interrupt": {
+          "flip_flops": 1,
+          "injected": 100,
+          "outcomes": {
+            "spurious": 100
+          }
+        },
+        "pending, read-only copy": {
+          "flip_flops": 222,
+          "injected": 24113,
+          "outcomes": {
+            "masked": 24113
+          }
+        },
+        "gateway": {
+          "flip_flops": 444,
+          "injected": 48224,
+          "outcomes": {
+            "latent": 42632,
+            "lost": 2040,
+            "masked": 137,
+            "reordered": 8,
+            "spurious": 3407
+          }
+        },
+        "input synchroniser": {
+          "flip_flops": 444,
+          "injected": 47899,
+          "outcomes": {
+            "latent": 41007,
+            "masked": 349,
+            "reordered": 48,
+            "spurious": 6495
+          }
+        },
+        "target output": {
+          "flip_flops": 9,
+          "injected": 934,
+          "outcomes": {
+            "masked": 909,
+            "spurious": 25
+          }
+        },
+        "alert sender": {
+          "flip_flops": 25,
+          "injected": 2657,
+          "outcomes": {
+            "latent": 198,
+            "latent+alarm": 1081,
+            "masked": 1174,
+            "masked+alarm": 204
+          }
+        },
+        "bus interface": {
+          "flip_flops": 41,
+          "injected": 4361,
+          "outcomes": {
+            "hang": 6,
+            "latent": 113,
+            "latent+alarm": 100,
+            "lost": 29,
+            "masked": 4040,
+            "masked+alarm": 3,
+            "spurious": 70
+          }
+        }
+      }
+    },
+    {
+      "seed": 43,
+      "firmware": "refresh",
+      "requests": 69,
+      "fault_space": 4635000,
+      "injected": 200000,
+      "fault_free_trace": "17b254e3d8f4cb50",
+      "outcomes": {
+        "hang": 12,
+        "latent": 124803,
+        "latent+alarm": 1181,
+        "lost": 2067,
+        "masked": 58676,
+        "masked+alarm": 212,
+        "reordered": 2943,
+        "spurious": 10106
+      },
+      "silent_lost": {
+        "count": 2079,
+        "rate": 0.010395,
+        "interval": [
+          0.009969,
+          0.010839
+        ]
+      },
+      "silent_spurious": {
+        "count": 10106,
+        "rate": 0.05053,
+        "interval": [
+          0.049599,
+          0.051477
+        ]
+      },
+      "failures_with_alarm": 0,
+      "groups": {
+        "priority": {
+          "flip_flops": 444,
+          "injected": 47719,
+          "outcomes": {
+            "latent": 40860,
+            "masked": 5280,
+            "reordered": 1579
+          }
+        },
+        "enable": {
+          "flip_flops": 222,
+          "injected": 23775,
+          "outcomes": {
+            "masked": 22655,
+            "reordered": 1120
+          }
+        },
+        "threshold": {
+          "flip_flops": 2,
+          "injected": 218,
+          "outcomes": {
+            "masked": 30,
+            "reordered": 188
+          }
+        },
+        "software interrupt": {
+          "flip_flops": 1,
+          "injected": 100,
+          "outcomes": {
+            "spurious": 100
+          }
+        },
+        "pending, read-only copy": {
+          "flip_flops": 222,
+          "injected": 24113,
+          "outcomes": {
+            "masked": 24113
+          }
+        },
+        "gateway": {
+          "flip_flops": 444,
+          "injected": 48224,
+          "outcomes": {
+            "latent": 42632,
+            "lost": 2041,
+            "masked": 136,
+            "reordered": 8,
+            "spurious": 3407
+          }
+        },
+        "input synchroniser": {
+          "flip_flops": 444,
+          "injected": 47899,
+          "outcomes": {
+            "latent": 41007,
+            "masked": 350,
+            "reordered": 48,
+            "spurious": 6494
+          }
+        },
+        "target output": {
+          "flip_flops": 9,
+          "injected": 934,
+          "outcomes": {
+            "masked": 905,
+            "spurious": 29
+          }
+        },
+        "alert sender": {
+          "flip_flops": 25,
+          "injected": 2657,
+          "outcomes": {
+            "latent": 198,
+            "latent+alarm": 1081,
+            "masked": 1174,
+            "masked+alarm": 204
+          }
+        },
+        "bus interface": {
+          "flip_flops": 41,
+          "injected": 4361,
+          "outcomes": {
+            "hang": 12,
+            "latent": 106,
+            "latent+alarm": 100,
+            "lost": 26,
+            "masked": 4033,
+            "masked+alarm": 8,
+            "spurious": 76
+          }
+        }
+      }
+    },
+    {
+      "seed": 44,
+      "firmware": "baseline",
+      "requests": 66,
+      "fault_space": 4635000,
+      "injected": 200000,
+      "fault_free_trace": "251c90ec9cd3c80b",
+      "outcomes": {
+        "hang": 5,
+        "latent": 150672,
+        "latent+alarm": 1170,
+        "lost": 5618,
+        "masked": 30339,
+        "masked+alarm": 228,
+        "reordered": 1849,
+        "spurious": 10119
+      },
+      "silent_lost": {
+        "count": 5623,
+        "rate": 0.028115,
+        "interval": [
+          0.027415,
+          0.028832
+        ]
+      },
+      "silent_spurious": {
+        "count": 10119,
+        "rate": 0.050595,
+        "interval": [
+          0.049664,
+          0.051543
+        ]
+      },
+      "failures_with_alarm": 0,
+      "groups": {
+        "priority": {
+          "flip_flops": 444,
+          "injected": 48219,
+          "outcomes": {
+            "latent": 45347,
+            "lost": 1071,
+            "reordered": 1801
+          }
+        },
+        "enable": {
+          "flip_flops": 222,
+          "injected": 24055,
+          "outcomes": {
+            "latent": 21955,
+            "lost": 2100
+          }
+        },
+        "threshold": {
+          "flip_flops": 2,
+          "injected": 200,
+          "outcomes": {
+            "lost": 200
+          }
+        },
+        "software interrupt": {
+          "flip_flops": 1,
+          "injected": 110,
+          "outcomes": {
+            "spurious": 110
+          }
+        },
+        "pending, read-only copy": {
+          "flip_flops": 222,
+          "injected": 23667,
+          "outcomes": {
+            "masked": 23667
+          }
+        },
+        "gateway": {
+          "flip_flops": 444,
+          "injected": 47967,
+          "outcomes": {
+            "latent": 42192,
+            "lost": 2215,
+            "masked": 98,
+            "spurious": 3462
+          }
+        },
+        "input synchroniser": {
+          "flip_flops": 444,
+          "injected": 47697,
+          "outcomes": {
+            "latent": 40845,
+            "masked": 344,
+            "reordered": 48,
+            "spurious": 6460
+          }
+        },
+        "target output": {
+          "flip_flops": 9,
+          "injected": 924,
+          "outcomes": {
+            "masked": 905,
+            "spurious": 19
+          }
+        },
+        "alert sender": {
+          "flip_flops": 25,
+          "injected": 2672,
+          "outcomes": {
+            "latent": 214,
+            "latent+alarm": 1052,
+            "masked": 1183,
+            "masked+alarm": 223
+          }
+        },
+        "bus interface": {
+          "flip_flops": 41,
+          "injected": 4489,
+          "outcomes": {
+            "hang": 5,
+            "latent": 119,
+            "latent+alarm": 118,
+            "lost": 32,
+            "masked": 4142,
+            "masked+alarm": 5,
+            "spurious": 68
+          }
+        }
+      }
+    },
+    {
+      "seed": 44,
+      "firmware": "refresh",
+      "requests": 66,
+      "fault_space": 4635000,
+      "injected": 200000,
+      "fault_free_trace": "3ff1f50fc8bd40dd",
+      "outcomes": {
+        "hang": 7,
+        "latent": 124676,
+        "latent+alarm": 1170,
+        "lost": 2246,
+        "masked": 59139,
+        "masked+alarm": 229,
+        "reordered": 2429,
+        "spurious": 10104
+      },
+      "silent_lost": {
+        "count": 2253,
+        "rate": 0.011265,
+        "interval": [
+          0.010821,
+          0.011727
+        ]
+      },
+      "silent_spurious": {
+        "count": 10104,
+        "rate": 0.05052,
+        "interval": [
+          0.049589,
+          0.051467
+        ]
+      },
+      "failures_with_alarm": 0,
+      "groups": {
+        "priority": {
+          "flip_flops": 444,
+          "injected": 48219,
+          "outcomes": {
+            "latent": 41306,
+            "masked": 5806,
+            "reordered": 1107
+          }
+        },
+        "enable": {
+          "flip_flops": 222,
+          "injected": 24055,
+          "outcomes": {
+            "masked": 22960,
+            "reordered": 1095
+          }
+        },
+        "threshold": {
+          "flip_flops": 2,
+          "injected": 200,
+          "outcomes": {
+            "masked": 20,
+            "reordered": 180
+          }
+        },
+        "software interrupt": {
+          "flip_flops": 1,
+          "injected": 110,
+          "outcomes": {
+            "spurious": 110
+          }
+        },
+        "pending, read-only copy": {
+          "flip_flops": 222,
+          "injected": 23667,
+          "outcomes": {
+            "masked": 23667
+          }
+        },
+        "gateway": {
+          "flip_flops": 444,
+          "injected": 47967,
+          "outcomes": {
+            "latent": 42192,
+            "lost": 2218,
+            "masked": 100,
+            "spurious": 3457
+          }
+        },
+        "input synchroniser": {
+          "flip_flops": 444,
+          "injected": 47697,
+          "outcomes": {
+            "latent": 40845,
+            "masked": 346,
+            "reordered": 47,
+            "spurious": 6459
+          }
+        },
+        "target output": {
+          "flip_flops": 9,
+          "injected": 924,
+          "outcomes": {
+            "masked": 911,
+            "spurious": 13
+          }
+        },
+        "alert sender": {
+          "flip_flops": 25,
+          "injected": 2672,
+          "outcomes": {
+            "latent": 214,
+            "latent+alarm": 1052,
+            "masked": 1183,
+            "masked+alarm": 223
+          }
+        },
+        "bus interface": {
+          "flip_flops": 41,
+          "injected": 4489,
+          "outcomes": {
+            "hang": 7,
+            "latent": 119,
+            "latent+alarm": 118,
+            "lost": 28,
+            "masked": 4146,
+            "masked+alarm": 6,
+            "spurious": 65
+          }
+        }
+      }
+    }
+  ]
+}

@@ -7,3 +7,4 @@ Each folder holds the result files, `run.json` (commit and run that made them) a
 | Date | Campaign | Commit | Run | Files |
 |---|---|---|---|---|
 | 2026-12-27 | plic-model | [b912dd9](https://github.com/GeometricFoundation/fpga-fi-docker/commit/b912dd96b1dde861802cf05144eb746c2d537cdb) | [52107777464](https://github.com/GeometricFoundation/fpga-fi-docker/actions/runs/52107777464) | [open](plic-model/2026-12-27_b912dd9_run52107777464-1) |
+| 2026-12-27 | opentitan | [b912dd9](https://github.com/GeometricFoundation/fpga-fi-docker/commit/b912dd96b1dde861802cf05144eb746c2d537cdb) | [52107777393](https://github.com/GeometricFoundation/fpga-fi-docker/actions/runs/52107777393) | [open](opentitan/2026-12-27_b912dd9_run52107777393-1) |
