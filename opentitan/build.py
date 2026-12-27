@@ -79,10 +79,10 @@ def cxxrtl():
     call("yosys", "-q", "-l", BUILD / "yosys.log", "-p",
          f"read_verilog -sv {BUILD}/ot_harness.v; hierarchy -check -top ot_harness; proc; flatten; "
          f"opt_clean; opt_expr; opt_clean; check -assert; write_json {BUILD}/ot_harness.json; "
-         f"write_cxxrtl {BUILD}/ot_harness.cc")
+         f"write_cxxrtl -g2 {BUILD}/ot_harness.cc")
     header = next(Path("/usr/share/yosys/include").rglob("cxxrtl.h"))
     include = header.parents[2] if header.parent.name == "cxxrtl" else header.parent
-    call("g++", "-std=c++17", "-O2", "-w", f"-I{include}", f"-I{include / 'backends/cxxrtl/runtime'}",
+    call("g++", "-std=c++17", "-O1", "-w", f"-I{include}", f"-I{include / 'backends/cxxrtl/runtime'}",
          f"-I{BUILD}", HERE / "driver.cpp", "-o", BUILD / "driver")
 
 
