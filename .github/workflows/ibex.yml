@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [check, double, recover, memory-check, memory]
+        part: [check, double, recover, memory-check crc, memory-check matrix, memory-check sort, memory crc, memory matrix, memory sort]
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     defaults:
@@ -88,14 +88,17 @@ jobs:
         if: matrix.part == 'check'
         run: python3 ibex/compile.py verilator && time python3 ibex/reaction.py crosscheck | tee results/reaction-crosscheck.txt
       - name: Check the memory faults on both simulators
-        if: matrix.part == 'memory-check'
+        if: startsWith(matrix.part, 'memory-check ')
         run: |
-          python3 ibex/memory.py check | tee results/memory-check.txt
+          set -- ${{ matrix.part }}
+          python3 ibex/memory.py check --program $2 | tee results/memory-check-$2.txt
           python3 ibex/compile.py verilator
-          python3 ibex/memory.py crosscheck | tee results/memory-crosscheck.txt
+          python3 ibex/memory.py crosscheck --program $2 | tee results/memory-crosscheck-$2.txt
       - name: Memory campaign
-        if: matrix.part == 'memory'
-        run: time python3 ibex/memory.py memory --expect ibex/expected-memory.json
+        if: startsWith(matrix.part, 'memory ')
+        run: |
+          set -- ${{ matrix.part }}
+          time python3 ibex/memory.py memory --program $2 --expect ibex/expected-memory.json
       - name: Campaign
         if: matrix.part == 'double' || matrix.part == 'recover'
         run: time python3 ibex/reaction.py ${{ matrix.part }} --expect ibex/expected-reaction.json
