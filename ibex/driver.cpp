@@ -68,7 +68,7 @@ struct Sim {
     if (h || dot == std::string::npos) return h;
     return find(n.erase(at, dot - at));  // sv2v adds unnamed blocks of its own
   }
-  bool flip(const std::string &reg, int bit, int) {
+  bool flip(const std::string &reg, int bit, int, int value = -1) {  // or set it to value
     vpiHandle h = find("TOP.ibex_harness." + reg);
     if (!h) return false;
     if (vpi_get(vpiType, h) == vpiMemory) {  // sv2v joins the words of an array, word 0 on top
@@ -85,7 +85,7 @@ struct Sim {
     vpi_get_value(h, &v);
     std::vector<s_vpi_vecval> w((size + 31) / 32);
     for (size_t i = 0; i < w.size(); i++) { w[i].aval = v.value.vector[i].aval; w[i].bval = 0; }
-    w[bit / 32].aval ^= 1u << (bit % 32);
+    if ((int)(w[bit / 32].aval >> (bit % 32) & 1) != value) w[bit / 32].aval ^= 1u << (bit % 32);
     v.value.vector = w.data();
     vpi_put_value(h, &v, nullptr, vpiNoDelay);
     vpi_release_handle(h);
@@ -112,10 +112,10 @@ struct Sim {
   void restart() { memset(s, 0, sizeof s); }
   void eval(int) { gates_eval(in, s, out); }
   void clock(W run) { gates_clock(in, s, run); }  // bit l is 0 while run l is in reset
-  bool flip(const std::string &reg, int bit, int lane) {
+  bool flip(const std::string &reg, int bit, int lane, int value = -1) {  // or set it to value
     auto i = index.find({reg, bit});
     if (i == index.end()) return false;
-    s[i->second] ^= (W)1 << lane;
+    if ((int)(s[i->second] >> lane & 1) != value) s[i->second] ^= (W)1 << lane;
     return true;
   }
   void settle() { gates_reset(s); }

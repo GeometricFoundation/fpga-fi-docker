@@ -11,7 +11,8 @@ every stage again on the same processor, with its own data and another algorithm
 paranoid system also resets the processor after every turn of a path, holds the
 results until the stage is saved and keeps two backups. Its inputs come from one
 source without a check, or from two or three sources that must agree before a
-value reaches the two paths.
+value reaches the two paths. The last systems run each path on a processor and a
+memory of its own, and one of them has a spare memory.
 """
 import argparse
 import random
@@ -33,7 +34,9 @@ SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0), "same memory, check bi
            "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2),
            "paranoid, check bits": (1, 2, 3, 1, 3), "paranoid, no check bits": (1, 2, 3, 0, 3),
            "paranoid, check bits, two sources": (1, 2, 3, 1, 4),
-           "paranoid, check bits, three sources": (1, 2, 3, 1, 5)}
+           "paranoid, check bits, three sources": (1, 2, 3, 1, 5),
+           "two processors, two memories": (1, 2, 3, 1, 6),
+           "two processors, two memories and a spare": (1, 2, 3, 1, 7)}
 BOTH, CORE = "one bit, in memory and backup", "one flip-flop of the processor"
 TWIN = "same flip-flop of both cores, one cycle apart"
 KINDS = {"one bit": ("ram", 1), "two adjacent bits of a word": ("ram", 3), BOTH: ("ram+backup", 1), CORE: None,
@@ -52,7 +55,13 @@ SOURCES = {"input: one source, one wrong bit once": (1, 0, 1, "bit", RIGHT, RIGH
            "input: all sources, same wrong value of any size": (7, 1, 99, "any", WRONG, ""),
            "input: all sources, same wrong value that is allowed": (7, 1, 99, "allowed", WRONG, WRONG)}
 BUFFER = "input: one bit after the check, on the way to one path"
-KINDS.update(dict.fromkeys([*SOURCES, BUFFER]))
+CELL, STUCK = "for good: one memory cell stuck", "for good: one flip-flop stuck"
+KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK]))
+
+
+def runs(kind, n):
+    """Fewer for inputs, which have few different outcomes, and for lasting faults, which run to the end."""
+    return n // 6 if kind in SOURCES or kind == BUFFER else n // 3 if kind in (CELL, STUCK) else n
 
 
 def campaigns():
@@ -60,7 +69,9 @@ def campaigns():
     def useful(kind, how):
         if kind in SOURCES or kind == BUFFER:
             return how[3:] in ((1, 3), (1, 4), (1, 5))
-        if how[3:] in ((1, 3), (1, 4)):  # they differ from three sources only in the inputs
+        if kind in (CELL, STUCK):
+            return how[3:] in ((1, 5), (1, 6), (1, 7))
+        if how[3:] in ((1, 3), (1, 4), (1, 6)):  # they differ from others only in inputs and spare
             return False
         if kind == TWIN:
             return how[2:4] == (3, 1)
@@ -92,6 +103,10 @@ def make(program, system, kind, n, seed):
     if kind == CORE:
         bits = registers()
         return [(rng.randrange(cycles), *rng.choice(bits)) for _ in range(n)]
+    if kind == STUCK:
+        bits, cpus = registers(), 2 if SYSTEMS[system][4] >= 6 else 1
+        return [(rng.randrange(cycles), f"stuck:{rng.randrange(cpus)}:{rng.randrange(2)}:{r}", b)
+                for r, b in (rng.choice(bits) for _ in range(n))]
     if kind == TWIN:
         pairs = reaction.twins(registers())
         return [(rng.randrange(cycles - 1), f"{x[0]}+{y[0]}", x[1])
@@ -112,7 +127,11 @@ def make(program, system, kind, n, seed):
             out.append((0, f"source:{who}:{word}:{mask:x}:{valid}:{times}:{int(what == 'wire')}:{int(what == 'old')}", 0))
         return out
     read, size = words(program, system)
-    used = sorted(set(read) | set(range(size)))
+    memories = 2 if SYSTEMS[system][4] >= 6 else 1
+    used = sorted(set(read) | {w + 2048 * k for k in range(memories) for w in range(size)})
+    if kind == CELL:
+        places = [divmod(rng.choice(used), 2048) for _ in range(n)]
+        return [(rng.randrange(cycles), f"cell:{k}:{w}:{rng.randrange(32)}:{rng.randrange(2)}", 0) for k, w in places]
     place, pattern = KINDS[kind]
     places = (39 if SYSTEMS[system][3] else 32) - pattern.bit_length() + 1
     return [(rng.randrange(cycles), f"{place}:{rng.choice(used)}:{pattern << rng.randrange(places):x}", 0)
@@ -123,12 +142,12 @@ def memory(a):
     results = []
     for program in ibex.PROGRAMS:
         for kind, system in campaigns():
-            faults = make(program, system, kind, a.faults, a.seed)
+            faults = make(program, system, kind, runs(kind, a.faults), a.seed)
             out = resume(program, SYSTEMS[system], faults)
             extra = sorted(o[4] for o in out if o[1] and o[0] == "done")
             read, size = words(program, system)
             results.append({"program": program, "kind": kind, "system": system, "injected": len(faults),
-                            "words": {"program": size, "data": len(set(read) - set(range(size)))},
+                            "words": {"program": size, "data": sum(w % 2048 >= size for w in read)},
                             "cycles": int(resume_golden(program, SYSTEMS[system])[0]["cycles"]),
                             "outcomes": dict(sorted(Counter(map(result, out)).items())),
                             "restarts": dict(sorted(Counter(str(o[1]) for o in out).items())),
@@ -139,7 +158,7 @@ def memory(a):
     summary = {p: {k: {r["system"]: r["outcomes"] for r in results if (r["program"], r["kind"]) == (p, k)}
                    for k in KINDS} for p in ibex.PROGRAMS}
     return reaction.finish(a, {"schema": "fpga-fi-ibex-memory/v1", "fault_model": "wrong bits in one stored word, "
-                               "or flips in the processor", "results": results}, summary)
+                               "flips in the processor, wrong inputs, or a cell or flip-flop stuck for good", "results": results}, summary)
 
 
 def check(a):
@@ -149,7 +168,7 @@ def check(a):
             if resume_golden(program, policy)[1] != expected(program):
                 bad.append(f"{program}, {system}: wrong results without a fault")
         for kind, system in campaigns():
-            policy, faults = SYSTEMS[system], make(program, system, kind, 200, a.seed + 7)
+            policy, faults = SYSTEMS[system], make(program, system, kind, 64 if KINDS[kind] is None else 200, a.seed + 7)
             read, _ = words(program, system)
             out = resume(program, policy, faults)
             for f, x, y in zip(faults, out, resume(program, policy, faults, True)):
@@ -162,6 +181,8 @@ def check(a):
                     bad.append(f"{program}, {system} {f}: the wrong input did not matter, {x}")
                 if kind == BUFFER and (x[2] or not x[3]):
                     bad.append(f"{program}, {system} {f}: {x}")
+                if kind == CELL and policy[4] == 7 and (x[2] or not x[3]):
+                    bad.append(f"{program}, {system} {f}: the spare memory did not help, {x}")
                 if KINDS[kind] is None or fine:
                     continue
                 # A word that is not read again cannot matter, unless the check before a backup finds it.
