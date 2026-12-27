@@ -41,7 +41,7 @@ Zero means that none of the faults in this campaign caused a silent failure, not
 
 ## On a real processor: Ibex with lockstep
 
-[`ibex/`](ibex/README.md) injects faults into the Ibex RISC-V processor and its lockstep shadow core. 17 to 22% of simulated bit flips in the main core broke the running program, and every one of those 15,135 failures raised an alert. In 4 to 9% of them the alert came one or two cycles after the first store that differed from the fault-free run.
+[`ibex/`](ibex/README.md) injects faults into the Ibex RISC-V processor and its lockstep shadow core. 17 to 22% of simulated bit flips in the main core broke the running program, and every one of those 15,135 failures raised an alert. In 4 to 9% of them the alert came one or two cycles after the first store that differed from the fault-free run. When stores were held for two cycles and an alert restarted the processor from a checkpoint, all 2,485 harmful faults of a second campaign were recovered. Lockstep missed 83% of the failures when the same bit flipped in both cores one cycle apart, the worst case tested.
 
 ## Archive
 
