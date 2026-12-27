@@ -2,6 +2,7 @@
 
   python3 ibex/compile.py            programs and gate-level build (sv2v + Yosys)
   python3 ibex/compile.py verilator  build from the original sources, for the cross-check
+  python3 ibex/compile.py fetch      only download what is missing
 """
 import hashlib
 import io
@@ -199,4 +200,5 @@ def verilator():
 if __name__ == "__main__":
     BUILD.mkdir(exist_ok=True)
     fetch()
-    verilator() if "verilator" in sys.argv[1:] else gates()
+    if "fetch" not in sys.argv[1:]:
+        verilator() if "verilator" in sys.argv[1:] else gates()
