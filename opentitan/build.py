@@ -194,7 +194,8 @@ def gates():
 def verilator():
     call("verilator", "--cc", "--exe", "--build", "-j", "0", "-O3", "--vpi", "--public-flat-rw",
          "-Wno-fatal", "-Wno-lint", "-Wno-style", "+define+SYNTHESIS", f"+incdir+{INC}",
-         "--top-module", "ot_harness", "-CFLAGS", "-std=c++17 -O2 -w -DUSE_VERILATOR",
+         "--top-module", "ot_harness", "--quiet", "-CFLAGS", "-std=c++17 -w -DUSE_VERILATOR",
+         "-MAKEFLAGS", "-s OPT_FAST=-O1 OPT_SLOW=-O0",
          "--Mdir", BUILD / "verilated", "-o", BUILD / "driver_verilator",
          *sources(), HERE / "driver.cpp")
 
