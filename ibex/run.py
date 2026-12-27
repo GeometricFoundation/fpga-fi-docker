@@ -55,6 +55,13 @@ def registers():
     return sorted((n, int(b)) for n, b in map(str.split, driver("list", "crc")))
 
 
+def unused(bits):
+    """Flip-flops dropped by the mapping to gates because no logic reads them."""
+    before = ibex.flip_flops()
+    if not before.issuperset(bits):
+        raise SystemExit("the mapping to gates renamed a register")
+    return sorted(before.difference(bits))
+
 def inject(program, faults, full=False, exe=DRIVER):
     """Outcome of each (cycle, register, bit), in order, using every CPU:
     [kind, alert bits, cycles to the alert, cycles to the first different store, trace]"""
@@ -204,10 +211,9 @@ def check(a):
     """Compare with answers worked out without the simulator."""
     bad = []
     bits = registers()
-    count = ibex.flip_flops()
-    print(f"flip-flops: Yosys {count}, driver {len(bits)}")
-    if count != len(bits):
-        bad.append("the driver does not reach every flip-flop")
+    unread = unused(bits)
+    print(f"flip-flops: {len(bits)}, plus {len(unread)} that nothing reads (see crosscheck):",
+          dict(Counter(r for r, _ in unread)))
     print("groups:", dict(Counter(group(r) for r, _ in bits)))
     for program in ibex.PROGRAMS:
         info, values = golden(program)
@@ -259,7 +265,16 @@ def crosscheck(a):
         print(f"  {len(faults)} faults, {visible} change an output or alert, {len(diff)} disagreements, "
               f"{len(unknown)} not reachable", *diff[:5], *unknown[:8], sep="\n  ")
         failed |= bool(diff or unknown) or not visible
-    return int(failed)
+    # The dropped flip-flops must have no effect in the original design either.
+    info, _ = golden("crc")
+    cycles = random.Random(a.seed)
+    faults = [(cycles.randrange(int(info["cycles"])), *x) for x in unused(bits)]
+    out = inject("crc", faults, True, exe)
+    unknown = [f for f, o in zip(faults, out) if o[0] == "unknown"]
+    moved = [(f, o) for f, o in zip(faults, out) if o[0] != "unknown" and o[4] != info["trace"]]
+    print(f"unread flip-flops: {len(faults)} faults, {len(moved)} change an output or alert, "
+          f"{len(unknown)} not reachable", *moved[:5], *unknown[:8], sep="\n  ")
+    return int(failed or bool(moved or unknown))
 
 
 if __name__ == "__main__":

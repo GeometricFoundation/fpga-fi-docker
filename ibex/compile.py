@@ -88,11 +88,22 @@ def module(name):
     return json.loads((BUILD / name).read_text())["modules"]["ibex_harness"]
 
 
-def flip_flops():
-    """Flip-flops of Ibex counted before the mapping to gates."""
-    return sum(len(c["connections"]["Q"]) for n, c in module("words.json")["cells"].items()
-               if "Q" in c["connections"] and "u_dut." in n)
+def register_names(mod):
+    """{net: (register in the source, bit)}"""
+    names = {}
+    for name, net in sorted(mod["netnames"].items()):
+        if "fi_reg" in net["attributes"]:
+            for i, b in enumerate(net["bits"]):
+                names.setdefault(b, (name, i))
+    return names
 
+
+def flip_flops():
+    """{(register, bit)} of Ibex before the mapping to gates."""
+    mod = module("words.json")
+    names = register_names(mod)
+    return {names[b] for n, c in mod["cells"].items() if "Q" in c["connections"] and "u_dut." in n
+            for b in c["connections"]["Q"]}
 
 def generate():
     """Write the netlist as C++ in which every signal bit is a 64-bit word."""
@@ -105,11 +116,7 @@ def generate():
         raise SystemExit("unexpected port widths")
     ref.update({b: f"in[{i}]" for i, b in enumerate(ins)})
 
-    names = {}  # the register each flip-flop belonged to in the source
-    for name, net in sorted(mod["netnames"].items()):
-        if "fi_reg" in net["attributes"]:
-            for i, b in enumerate(net["bits"]):
-                names.setdefault(b, (name, i))
+    names = register_names(mod)  # the register each flip-flop belonged to in the source
     ffs = [(c["connections"]["Q"][0], c) for c in cells.values() if c["type"] in FF]
     unnamed = [q for q, _ in ffs if q not in names]
     if unnamed:
