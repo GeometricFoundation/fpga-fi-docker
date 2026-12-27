@@ -28,7 +28,8 @@ POLICIES = {"alerts ignored": (0, 0, 0), "restart, hold 0": (1, 0, 0), "restart,
 def spread(faults, line, *args, exe=DRIVER):
     """Run the driver on every CPU; one list of output words per fault, in order."""
     order = sorted(range(len(faults)), key=lambda i: line(faults[i])[0])  # runs of a batch start together
-    parts = [order[k:k + 640] for k in range(0, len(faults), 640)]
+    size = min(640, 64 * max(1, len(faults) // (64 * (os.cpu_count() or 1))))  # whole batches, work for every CPU
+    parts = [order[k:k + size] for k in range(0, len(faults), size)]
     result = [None] * len(faults)
 
     def job(part):
@@ -93,7 +94,10 @@ def double(a):
             count = Counter(map(outcome, out))
             failed = sum(o[0] in FAILURES for o in out)
             silent = [(f, o) for f, o in zip(faults, out) if o[0] in FAILURES and not o[1]]
+            # Failures whose alert was already there when the second flip came say nothing about that flip.
+            early = sum(o[0] in FAILURES and 0 <= o[2] <= f[1][0] - f[0][0] for f, o in zip(faults, out))
             results.append({"program": program, "kind": kind, "injected": len(faults),
+                            "failures_with_alert_before_second_flip": early,
                             "outcomes": dict(sorted(count.items())),
                             "failures": share(failed, len(faults), None),
                             "failures_without_alert": share(len(silent), len(faults), None),
@@ -102,7 +106,8 @@ def double(a):
                             "registers": dict(Counter(f[0][1] for f, _ in silent).most_common(12))})
             v = results[-1]
             print(f"\n{program}, {kind}: {len(faults)} pairs, {failed} failures, {len(silent)} without alert "
-                  f"({100 * len(silent) / max(failed, 1):.2f}% of the failures)\n  {v['outcomes']}")
+                  f"({100 * len(silent) / max(failed, 1):.2f}% of the failures), {early} with an alert before the "
+                  f"second flip\n  {v['outcomes']}")
             if silent:
                 print("  first flip in:", v["failures_without_alert_by_group"], "\n ", v["registers"])
     summary = {p: {r["kind"]: r["outcomes"] for r in results if r["program"] == p} for p in ibex.PROGRAMS}

@@ -1,0 +1,45 @@
+{
+  "double": {
+    "crc": {
+      "two random flips": {"correct+alert": 11235, "hang+alert": 212, "latent": 5674, "masked": 302, "trap+alert": 1403, "wrong+alert": 1174},
+      "same bit of both cores, same instant": {"correct+alert": 2922, "hang": 4, "hang+alert": 182, "latent": 11693, "masked": 3418, "trap": 17, "trap+alert": 945, "wrong": 14, "wrong+alert": 805},
+      "same bit of both cores, one cycle apart": {"correct+alert": 468, "hang": 194, "latent": 12847, "masked": 4726, "trap": 625, "trap+alert": 355, "wrong": 759, "wrong+alert": 26},
+      "lockstep block first, then a harmful flip": {"hang+alert": 1405, "trap+alert": 9549, "wrong+alert": 8384}
+    },
+    "matrix": {
+      "two random flips": {"correct+alert": 11240, "hang+alert": 164, "latent": 5205, "masked": 426, "trap+alert": 2135, "wrong+alert": 830},
+      "same bit of both cores, same instant": {"correct+alert": 2771, "hang": 4, "hang+alert": 93, "latent": 11169, "masked": 3806, "trap": 20, "trap+alert": 1311, "wrong": 39, "wrong+alert": 787},
+      "same bit of both cores, one cycle apart": {"correct+alert": 452, "hang": 99, "latent": 12470, "masked": 5008, "trap": 919, "trap+alert": 342, "wrong": 679, "wrong+alert": 31},
+      "lockstep block first, then a harmful flip": {"hang+alert": 1113, "trap+alert": 13066, "wrong+alert": 5159}
+    },
+    "sort": {
+      "two random flips": {"correct+alert": 10973, "hang+alert": 63, "latent": 4811, "masked": 586, "trap+alert": 1892, "wrong+alert": 1675},
+      "same bit of both cores, same instant": {"correct+alert": 2817, "hang": 27, "hang+alert": 53, "latent": 9799, "masked": 4936, "trap": 185, "trap+alert": 1166, "wrong": 334, "wrong+alert": 683},
+      "same bit of both cores, one cycle apart": {"correct+alert": 438, "hang": 98, "latent": 11124, "masked": 6025, "trap": 994, "trap+alert": 309, "wrong": 983, "wrong+alert": 29},
+      "lockstep block first, then a harmful flip": {"hang+alert": 178, "trap+alert": 9887, "wrong+alert": 9273}
+    }
+  },
+  "recover": {
+    "crc": {
+      "alerts ignored": {"harmful": {"wrong, no restart": 813}, "harmless": {"right, no restart": 9187}},
+      "restart from scratch, hold 2": {"harmful": {"recovered": 813}, "harmless": {"recovered": 3809, "right, no restart": 5378}},
+      "restart, hold 0": {"harmful": {"recovered": 813}, "harmless": {"not recovered": 3, "recovered": 3806, "right, no restart": 5378}},
+      "restart, hold 1": {"harmful": {"recovered": 813}, "harmless": {"recovered": 3809, "right, no restart": 5378}},
+      "restart, hold 2": {"harmful": {"recovered": 813}, "harmless": {"recovered": 3809, "right, no restart": 5378}}
+    },
+    "matrix": {
+      "alerts ignored": {"harmful": {"wrong, no restart": 941}, "harmless": {"right, no restart": 9059}},
+      "restart from scratch, hold 2": {"harmful": {"recovered": 941}, "harmless": {"recovered": 3864, "right, no restart": 5195}},
+      "restart, hold 0": {"harmful": {"not recovered": 2, "recovered": 935, "recovered, but a wrong value got out": 4}, "harmless": {"not recovered": 6, "recovered": 3858, "right, no restart": 5195}},
+      "restart, hold 1": {"harmful": {"not recovered": 2, "recovered": 938, "recovered, but a wrong value got out": 1}, "harmless": {"recovered": 3864, "right, no restart": 5195}},
+      "restart, hold 2": {"harmful": {"recovered": 941}, "harmless": {"recovered": 3864, "right, no restart": 5195}}
+    },
+    "sort": {
+      "alerts ignored": {"harmful": {"wrong, no restart": 731}, "harmless": {"right, no restart": 9269}},
+      "restart from scratch, hold 2": {"harmful": {"recovered": 731}, "harmless": {"recovered": 3851, "right, no restart": 5418}},
+      "restart, hold 0": {"harmful": {"not recovered": 1, "recovered": 729, "recovered, but a wrong value got out": 1}, "harmless": {"not recovered": 3, "recovered": 3847, "right, no restart": 5419}},
+      "restart, hold 1": {"harmful": {"recovered": 731}, "harmless": {"recovered": 3850, "right, no restart": 5419}},
+      "restart, hold 2": {"harmful": {"recovered": 731}, "harmless": {"recovered": 3851, "right, no restart": 5418}}
+    }
+  }
+}
