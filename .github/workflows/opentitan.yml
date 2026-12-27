@@ -8,12 +8,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: opentitan-${{ github.ref }}
+  # On main every run finishes, so that its results are archived.
+  group: opentitan-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
   rv-plic:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash  # with pipefail, so a failure before "| tee" counts
     steps:
       - uses: actions/checkout@v5
       - name: Install tools
@@ -21,14 +25,29 @@ jobs:
       - name: Build the gate-level simulator
         run: python3 opentitan/build.py
       - name: Checks with known answers
-        run: python3 opentitan/run.py check
+        run: mkdir -p results && python3 opentitan/run.py check | tee results/check.txt
       - name: Campaigns
         run: time python3 opentitan/run.py campaign --expect opentitan/expected.json
-      - uses: actions/upload-artifact@v5
-        with:
-          name: opentitan
-          path: results/
       - name: Build Verilator from the original sources
         run: python3 opentitan/build.py verilator
       - name: Compare the two simulators
-        run: time python3 opentitan/run.py crosscheck
+        run: time python3 opentitan/run.py crosscheck | tee results/crosscheck.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: opentitan
+          path: results/
+  archive:
+    needs: rv-plic
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: opentitan
+          path: results
+      - name: Add the results to the permanent archive
+        run: bash .github/archive.sh opentitan

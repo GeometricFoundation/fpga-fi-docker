@@ -8,7 +8,7 @@ jobs:
   simulate:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iverilog yosys python3-cryptography
       - name: Tests, including RTL co-simulation
@@ -19,14 +19,14 @@ jobs:
         run: make matrix PYTHON=/usr/bin/python3
       - name: Synthesis cell counts
         run: make synth
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: results
           path: results/
   container:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build the image, then tests, co-simulation and campaigns inside it
         run: make docker
       - name: Synthesis inside the container
@@ -37,3 +37,17 @@ jobs:
         run: |
           sha256sum results/summary.json
           echo "617a1d16747af5d5eb8643fd1b687d9c199809d9e91b7eaf60b8d2264a490c29  results/summary.json" | sha256sum -c
+  archive:
+    needs: [simulate, container]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: results
+          path: results
+      - name: Add the results to the permanent archive
+        run: bash .github/archive.sh plic-model
