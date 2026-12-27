@@ -116,16 +116,21 @@ def double(a):
 
 
 # ------------------------------------------------------------------- recovery
+def binary(program, policy):
+    """The programs that keep a backup of the memory ask for it at the start of each stage."""
+    return f"{program}-{'backup' if POLICIES.get(policy, policy)[2] == 3 else 'resume'}"
+
+
 def resume(program, policy, faults, full=False, exe=DRIVER):
     """policy: a name in POLICIES or its four numbers. Returns, for each fault,
     [end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
-    out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", f"{program}-resume",
+    out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", binary(program, policy),
                  *map(str, POLICIES.get(policy, policy)), "full" if full else "fast", exe=exe)
     return [[k, *map(int, v[:4]), v[4]] if v else [k] for k, *v in out]
 
 
 def resume_golden(program, policy, exe=DRIVER):
-    head, *values = driver("resume", f"{program}-resume", *map(str, POLICIES.get(policy, policy)), "golden", exe=exe)
+    head, *values = driver("resume", binary(program, policy), *map(str, POLICIES.get(policy, policy)), "golden", exe=exe)
     words = head.split()
     return dict(zip(words[::2], words[1::2])), [int(v) for v in values]
 

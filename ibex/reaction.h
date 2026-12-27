@@ -3,14 +3,19 @@
 // Stores reach the memory and the outside world only if no alert comes within
 // "hold" cycles; until then only the processor itself sees them. An alert drops
 // the waiting stores and resets the processor, which starts again with the
-// memory as it is (cold 0), with the memory reloaded (1), or with the memory as
-// it is the first time and reloaded after that (2).
+// memory as it is (cold 0), with the memory reloaded (1), or with the memory
+// restored from a backup (3). The backup is a second memory of the same size. It
+// starts as a copy of the program image, and a program renews it at the start of
+// each stage by writing to CHECKPOINT. The memory is checked while it is copied:
+// a word that cannot be trusted counts as an alert, and the old backup stays.
 //
 // Faults can also hit the memory: "register" is then ram:WORD:MASK, the wrong
-// bits of a stored word in hexadecimal, and "bit" is not used. Code 0 is a memory
+// bits of a stored word in hexadecimal, and "bit" is not used; ram+backup:WORD:MASK
+// hits the same word in the backup too. Code 0 is a memory
 // without check bits; with 1 every word is stored with its 7 check bits (32 to
 // 38), which Ibex checks; with 2 the memory also corrects single errors.
 static const uint32_t PORT = 0x20000100, PORTS = 64;  // numbered outputs of the programs with checkpoints
+static const uint32_t CHECKPOINT = 0x2000000C;
 static const int RESET = 4, MAX_RESTARTS = 3, EVERY = 64;
 struct Reaction { bool react; int hold, cold, code; };
 struct Waiting { int cycle; uint32_t address, value, be, old; uint64_t old_bad; };
@@ -27,6 +32,7 @@ struct Unit {  // one processor with its memory
   int reset = 0, restarts = 0, finish = -1;
   bool escaped = false;  // a wrong value reached the outside world
   std::map<uint32_t, uint64_t> bad;                 // wrong bits in the memory; ram holds what should be there
+  std::vector<uint32_t> backup; std::map<uint32_t, uint64_t> backup_bad;
   std::vector<uint32_t> ram, port = std::vector<uint32_t>(PORTS); uint64_t written = 0;
   std::vector<Waiting> waiting;
   uint64_t trace = FNV0;
@@ -46,7 +52,7 @@ struct Plant {
   Plant(Reaction h, const std::vector<uint32_t> &i) : how(h), image(i) {}
 
   void boot() {
-    Unit u; u.ram = image; unit.assign(1, u); cycle = 0;
+    Unit u; u.ram = u.backup = image; unit.assign(1, u); cycle = 0;
     memset(sim.in, 0, sizeof sim.in);
     sim.restart();
     for (int i = 0; i < RESET; i++) { sim.eval(0); sim.clock(0); }
@@ -68,14 +74,33 @@ struct Plant {
   void set_bad(Unit &u, uint32_t i, uint64_t v) { if (v) u.bad[i] = v; else u.bad.erase(i); }
   bool upset(Unit &u, const std::string &reg) {  // a fault in the memory
     unsigned i; unsigned long long m;
-    if (sscanf(reg.c_str(), "ram:%u:%llx", &i, &m) != 2 || i >= WORDS || !m || m >> (how.code ? 39 : 32)) return false;
+    bool both = !reg.compare(0, 11, "ram+backup:");
+    if (sscanf(reg.c_str() + (both ? 11 : 4), "%u:%llx", &i, &m) != 2 || i >= WORDS || !m || m >> (how.code ? 39 : 32)) return false;
+    if (both) u.backup_bad[i] ^= m;
     for (auto &w : u.waiting)  // stores that are still on their way will overwrite it
       if (w.address >= BASE && (w.address - BASE) / 4 == i) { w.old_bad ^= m; m &= ~covers(w.be); }
     auto b = u.bad.find(i);
     set_bad(u, i, (b == u.bad.end() ? 0 : b->second) ^ m);
     return true;
   }
+  bool trusted(std::map<uint32_t, uint64_t> &bad) const {  // the check while a memory is copied
+    if (!how.code) return true;  // nothing to check: wrong bits are copied too
+    for (auto &b : bad) if (how.code == 1 || (b.second & (b.second - 1))) return false;
+    bad.clear();  // single errors are corrected in the copy
+    return true;
+  }
+  bool save(Unit &u, size_t n) {  // at waiting store n; the later ones are not part of the backup
+    std::vector<uint32_t> ram = u.ram; std::map<uint32_t, uint64_t> bad = u.bad;
+    for (size_t k = u.waiting.size(); --k > n;) {
+      uint32_t w = (u.waiting[k].address - BASE) / 4;
+      if (w < WORDS) { ram[w] = u.waiting[k].old; bad[w] = u.waiting[k].old_bad; if (!bad[w]) bad.erase(w); }
+    }
+    if (!trusted(bad)) return false;
+    u.backup = ram; u.backup_bad = bad;
+    return true;
+  }
   bool harmless(const Unit &u) const {  // no wrong bit will be read, as long as the run stays fault-free
+    if (how.cold == 3 && how.code) return u.bad.empty();  // the next checkpoint reads every word
     for (auto &b : u.bad) { auto r = read.find(b.first); if (r != read.end() && r->second >= cycle) return false; }
     return true;
   }
@@ -105,7 +130,7 @@ struct Plant {
       u.waiting.push_back({cycle, a, d, be, u.ram[i], wrong});
       if (wrong) set_bad(u, i, wrong & ~covers(be));
       u.ram[i] = (u.ram[i] & ~mask) | (d & mask);
-    } else if (a == FINISHED || a == EXCEPTION || (a - PORT) / 4 < PORTS) {
+    } else if (a == FINISHED || a == EXCEPTION || a == CHECKPOINT || (a - PORT) / 4 < PORTS) {
       u.waiting.push_back({cycle, a, d, be, 0, 0});
     } else u.derr = 1;
   }
@@ -115,7 +140,11 @@ struct Plant {
       if (w < WORDS) { u.ram[w] = u.waiting[i].old; set_bad(u, w, u.waiting[i].old_bad); }
     }
     u.waiting.clear();
-    if (how.cold == 1 || (how.cold == 2 && u.restarts)) { u.ram = image; u.bad.clear(); }
+    if (how.cold == 3 && trusted(u.backup_bad)) {
+      u.ram = u.backup; u.bad = u.backup_bad;
+    } else if (how.cold) {  // a damaged backup is not used: back to the program image
+      u.ram = u.backup = image; u.bad.clear(); u.backup_bad.clear();
+    }
     u.restarts++; u.reset = RESET;
   }
   void step() {
@@ -144,9 +173,13 @@ struct Plant {
         u.trace = (u.trace ^ v) * FNV;
       if (how.react && get(O_MINOR, 3, l)) { restart(u); continue; }
       access(u, l);
-      size_t n = 0;
-      while (n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) deliver(u, u.waiting[n++]);
+      size_t n = 0; bool good = true;
+      while (good && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) {
+        if (how.cold == 3 && u.waiting[n].address == CHECKPOINT) good = save(u, n);
+        deliver(u, u.waiting[n++]);
+      }
       u.waiting.erase(u.waiting.begin(), u.waiting.begin() + n);
+      if (!good) { restart(u); u.quiet(); }
     }
     sim.clock(run); cycle++;
   }
@@ -193,7 +226,7 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
       for (int l = 0; l < n; l++)
         if (!flipped[l] && x[l].cycle == y.cycle - 1) {
           flipped[l] = flips = true;
-          bool memory = !x[l].reg.compare(0, 4, "ram:");
+          bool memory = !x[l].reg.compare(0, 3, "ram");
           if (!(memory ? y.upset(y.unit[l], x[l].reg) : y.sim.flip(x[l].reg, x[l].bit, l))) { end[l] = "unknown"; open--; }
         }
       if (flips) y.sim.settle();

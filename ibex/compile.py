@@ -50,10 +50,11 @@ def sources():
 
 
 def programs():
-    for p, source, name in [(p, *x) for p in PROGRAMS for x in (("main.c", p), ("resume.c", f"{p}-resume"))]:
+    for p, source, name in [(p, *x) for p in PROGRAMS for x in (
+            ("main.c", p), ("resume.c", f"{p}-resume"), ("resume.c", f"{p}-backup"))]:
         elf, img = BUILD / f"{name}.elf", BUILD / f"{name}.bin"
         call("riscv64-unknown-elf-gcc", "-march=rv32imc_zicsr", "-mabi=ilp32", "-Os", "-Wall", "-ffreestanding",
-             "-nostdlib", "-static", "-Wl,--build-id=none", f"-D{p.upper()}", "-T", HERE / "programs/link.ld",
+             "-nostdlib", "-static", "-Wl,--build-id=none", f"-D{p.upper()}", f"-D{name.split('-')[-1].upper()}", "-T", HERE / "programs/link.ld",
              HERE / "programs/start.S", HERE / "programs" / source, "-o", elf)
         call("riscv64-unknown-elf-objcopy", "-O", "binary", elf, img)
         print(name, img.stat().st_size, "bytes")
