@@ -27,7 +27,7 @@ jobs:
       - name: Checks with known answers
         run: mkdir -p results && python3 ibex/run.py check | tee results/check.txt
       - name: Campaigns
-        run: time python3 ibex/run.py campaign
+        run: time python3 ibex/run.py campaign --expect ibex/expected.json
       - name: Build Verilator from the original sources
         run: python3 ibex/compile.py verilator
       - name: Compare the two simulators
