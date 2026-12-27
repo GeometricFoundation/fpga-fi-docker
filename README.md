@@ -1,0 +1,9 @@
+# Archived results
+
+Results produced on the main branch, added automatically once all checks of their workflow pass. Earlier entries are never edited or replaced. **All results are simulated data.**
+
+Each folder holds the result files, `run.json` (commit and run that made them) and `SHA256SUMS`. To check one, run `sha256sum -c SHA256SUMS` inside it.
+
+| Date | Campaign | Commit | Run | Files |
+|---|---|---|---|---|
+| 2026-12-27 | plic-model | [b912dd9](https://github.com/GeometricFoundation/fpga-fi-docker/commit/b912dd96b1dde861802cf05144eb746c2d537cdb) | [52107777464](https://github.com/GeometricFoundation/fpga-fi-docker/actions/runs/52107777464) | [open](plic-model/2026-12-27_b912dd9_run52107777464-1) |
