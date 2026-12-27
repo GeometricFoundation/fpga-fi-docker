@@ -1,0 +1,14 @@
+{
+  "crc": {
+    "lockstep": {"correct+alert": 20898, "latent": 10009, "masked": 3801},
+    "main": {"correct+alert": 2145, "hang+alert": 348, "latent": 15223, "masked": 3580, "trap+alert": 2170, "wrong+alert": 1826}
+  },
+  "matrix": {
+    "lockstep": {"correct+alert": 21216, "latent": 9299, "masked": 4175},
+    "main": {"correct+alert": 2017, "hang+alert": 268, "latent": 13806, "masked": 4341, "trap+alert": 3489, "wrong+alert": 1389}
+  },
+  "sort": {
+    "lockstep": {"correct+alert": 21356, "latent": 8301, "masked": 5017},
+    "main": {"correct+alert": 1921, "hang+alert": 75, "latent": 12659, "masked": 5101, "trap+alert": 2946, "wrong+alert": 2624}
+  }
+}
