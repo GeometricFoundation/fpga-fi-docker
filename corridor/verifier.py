@@ -185,6 +185,11 @@ def new_value(ev):
     return ev
 
 
+def bad_signature(ev):
+    ev[1]["sig"] = ev[0]["sig"]
+    return ev
+
+
 # Made by somebody without the key, who also updates the hashes in the manifest.
 FORGED = {"value changed": new_value, "event removed": lambda ev: ev[:1] + ev[2:], "two events swapped": lambda ev: [ev[2], *ev[1:2], ev[0], ev[3]],
           "end cut off": lambda ev: ev[:2]}
@@ -224,6 +229,12 @@ def compare(a):
             edit(tmp / f"f{n}", change)
             seal(tmp / f"f{n}", None)
             judge(f"forged: {name}", tmp / f"f{n}", "FAIL")
+        # The bundle is signed properly, but an event in it does not fit: the two checks of the trace itself.
+        for n, (name, change) in enumerate({"event removed": FORGED["event removed"], "event signature changed": bad_signature}.items()):
+            write(tmp / f"s{n}", key, HONEST)
+            edit(tmp / f"s{n}", change)
+            seal(tmp / f"s{n}", key)
+            judge(f"signed bundle: {name}", tmp / f"s{n}", "FAIL")
         write(tmp / "thief", thief, HONEST)
         judge("forged: all signed again with another key", tmp / "thief", "FAIL")
         write(tmp / "plain", key, HONEST)

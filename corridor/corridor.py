@@ -205,7 +205,7 @@ def latency(trials, seed=1):
     calm, stress = [NOMINAL] * 400, [NOMINAL + 0.3] * 400  # 40 s
     attacks = {"L": ("low", -0.5), "U": ("up", 0.5), "c": ("c", 0.2), "w": ("w", -0.5), "kc": ("kc", 0.5),
                "L, put back after 0.05 s": ("low", -0.5)}
-    for first in ("monitor first", "update first"):
+    for first in ("monitor first", "update first", "monitor first, parameters compared too"):
         for name, (what, change) in attacks.items():
             for state, xs in (("at rest", calm), ("under stress", stress)):
                 rng, seen, times = random.Random(f"{seed} {first} {name} {state}"), 0, []
@@ -218,14 +218,15 @@ def latency(trials, seed=1):
                                 k.p["kc"] += change
                             else:
                                 setattr(k, what, getattr(k, what) + change)
-                        order = ("look", "update") if first == "monitor first" else ("update", "look")
+                        order = ("update", "look") if first == "update first" else ("look", "update")
                         found = False
                         for act in order:
                             if act == "update":
                                 e = k.strain(x, 0)
                                 k.update(x, e)
                                 copy.update(x, e)
-                            elif any(abs(getattr(k, v) - getattr(copy, v)) > 1e-6 for v in ("low", "up", "c", "w")):
+                            elif any(abs(getattr(k, v) - getattr(copy, v)) > 1e-6 for v in ("low", "up", "c", "w")) or (
+                                    "parameters" in first and k.p != copy.p):
                                 found = True
                                 break
                         if found:
