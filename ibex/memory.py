@@ -217,7 +217,13 @@ def check(a):
         print(f"{program}: word {busy}, 39 bits flipped one by one: {seen} raise the alert, {hidden} are corrected")
         if seen != 39 or hidden != 39:
             bad.append(f"{program}: a flipped bit was missed")
-    print("\n".join(bad[:20]) or "all checks passed")
+    shown = Counter()
+    for text in bad:  # a few of each sort
+        sort = (text.split(" (")[0], text.split("'")[1].split(":")[0] if "'" in text else "")
+        shown[sort] += 1
+        if shown[sort] <= 3:
+            print(text)
+    print(f"{len(bad)} errors" if bad else "all checks passed")
     return int(bool(bad))
 
 

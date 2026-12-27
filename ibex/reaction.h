@@ -332,7 +332,7 @@ struct Plant {
     return true;
   }
   bool harmless(const Unit &u) const {  // no wrong bit will be read, as long as the run stays fault-free
-    if (cycle <= last_input && ((u.source.mask && !u.given) || u.buffer.mask)) return false;
+    if (cycle <= last_input && ((u.source.mask && !u.given) || u.wrong[0] || u.wrong[1] || u.buffer.mask)) return false;
     if (u.cell.array >= 0 || !u.reg.empty() || u.wire >= 0) return false;
     for (int b = 0; b < 2; b++) {
       if (how.cold == 3 && how.code && !u.bank[b].bad.empty()) return false;  // the next checkpoint reads every word
