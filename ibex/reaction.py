@@ -175,18 +175,20 @@ def recover(a):
                       "results": results}, summary)
 
 
-def finish(a, doc, summary):
+def finish(a, doc, summary, chosen=lambda known: known):
     doc = {**doc, "data_origin": "simulation", "seed": a.seed, "ibex_commit": ibex.PINS["commit"],
            "harness_sha256": {n: base.sha256((HERE / n).read_bytes().replace(b"\r\n", b"\n"))
                               for n in ("driver.cpp", "reaction.h", "harness.sv", "run.py", "reaction.py", "memory.py", "compile.py",
                                         "programs/main.c", "programs/resume.c", "programs/paths.c")}}
     some = [p for p in ibex.PROGRAMS if p in summary] if len(summary) < len(ibex.PROGRAMS) else []
+    if getattr(a, "part", (1, 1))[1] > 1:
+        some = [*some, str(a.part[0])]
     out = Path("results") / f"ibex-{'-'.join([a.cmd, *some])}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     print(f"\nexpected {a.cmd}:", json.dumps(summary, sort_keys=True))
     if a.expect:
-        known = json.loads(a.expect.read_text(encoding="utf-8"))[a.cmd]
+        known = chosen(json.loads(a.expect.read_text(encoding="utf-8"))[a.cmd])
         if {p: known.get(p) for p in summary} != summary:
             print("the outcomes differ from the published ones")
             return 1

@@ -4,7 +4,7 @@
   python3 ibex/memory.py check                       checks with known answers
   python3 ibex/memory.py crosscheck [--faults 40]    gate netlist against Verilator
 
---program crc does only one of the programs.
+--program crc does only one of the programs, --part K N only every N-th campaign from the K-th.
 
 An alert restarts the processor and stores are held for two cycles, as in
 reaction.py. The restart goes on with the memory as it is, or with the backup
@@ -62,7 +62,11 @@ SOURCES = {"input: one source, one wrong bit once": (1, 0, 1, "bit", RIGHT, RIGH
 BUFFER = "input: one bit after the check, on the way to one path"
 CELL, STUCK = "for good: one memory cell stuck", "for good: one flip-flop stuck"
 ADDRESS = "one wrong address wire, for one access"
-KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK, ADDRESS]))
+# Only the torus has walkers: a wrong total, and a walker that says "closed" whatever it finds.
+TWO, TOTAL = "one bit in each of two words", "one bit of the total that a walker expects"
+BLIND = "one walker always says closed, and one wrong bit in memory"
+LATE = "right, found by the round after the end"
+KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK, ADDRESS, TWO, TOTAL, BLIND]))
 
 
 def runs(kind, n):
@@ -70,28 +74,34 @@ def runs(kind, n):
     return n // 6 if kind in SOURCES or kind == BUFFER else n // 3 if kind in (CELL, STUCK) else n
 
 
-def campaigns():
-    """(kind, system) pairs worth a campaign."""
+def campaigns(part=(1, 1)):
+    """(kind, system) pairs worth a campaign, or one part of them: every N-th from the K-th."""
     def useful(kind, how):
         if kind in SOURCES or kind == BUFFER:
             return how[3:5] in ((1, 3), (1, 4), (1, 5)) and not how[5]
         if kind in (CELL, STUCK):
-            return how[3:5] in ((1, 5), (1, 6), (1, 7))
+            return how[3:5] in ((1, 5), (1, 6), (1, 7)) or how[5]
+        if kind in (TOTAL, BLIND):
+            return how[5]
+        if kind == TWO:
+            return how[5] or how[3:5] == (1, 5)
         if kind == ADDRESS:
             return how[3:5] in ((1, 0), (1, 2), (0, 3), (1, 5), (1, 7))
         if how[3:5] in ((1, 3), (1, 4), (1, 6)):  # they differ from others only in inputs and spare
             return False
         if kind == TWIN:
-            return how[2:4] == (3, 1)
+            return how[2:4] == (3, 1) or how[5]
         if how[4] == 1:
             return False
         return how[2:4] == (3, 1) or how[4] == 3 if kind == CORE else how[2] == 3 or kind != BOTH
-    return [(k, s) for k in KINDS for s in SYSTEMS if useful(k, SYSTEMS[s])]
+    return [(k, s) for k in KINDS for s in SYSTEMS if useful(k, SYSTEMS[s])][part[0] - 1::part[1]]
 
 
 def result(o):
     """verdict(), but a run without all results says whether a wrong value got out."""
     v = verdict(o)
+    if o[0] == "late" and v == RIGHT:
+        return LATE
     if v != "not recovered":
         return v
     return "wrong value got out, no recovery" if o[2] else "stopped, no wrong value got out"
@@ -145,6 +155,15 @@ def make(program, system, kind, n, seed):
         if guard < 6:  # one physical memory; with the torus, half of it for each path
             places = [(0, w + 1024 * k) for k, w in places]
         return [(rng.randrange(cycles), f"cell:{k}:{w}:{rng.randrange(32)}:{rng.randrange(2)}", 0) for k, w in places]
+    bits = 39 if SYSTEMS[system][3] else 32
+    if kind == TOTAL:
+        return [(rng.randrange(cycles), f"total:{rng.randrange(2)}:{rng.randrange(2)}:{rng.randrange(64)}", 0) for _ in range(n)]
+    if kind == BLIND:
+        return [(rng.randrange(cycles), f"blind:{rng.randrange(2)}:{rng.choice(used)}:{1 << rng.randrange(bits):x}", 0)
+                for _ in range(n)]
+    if kind == TWO:
+        return [(rng.randrange(cycles), "ram2:" + ":".join(f"{w}:{1 << rng.randrange(bits):x}" for w in rng.sample(used, 2)), 0)
+                for _ in range(n)]
     place, pattern = KINDS[kind]
     places = (39 if SYSTEMS[system][3] else 32) - pattern.bit_length() + 1
     return [(rng.randrange(cycles), f"{place}:{rng.choice(used)}:{pattern << rng.randrange(places):x}", 0)
@@ -154,7 +173,7 @@ def make(program, system, kind, n, seed):
 def memory(a):
     results = []
     for program in a.program:
-        for kind, system in campaigns():
+        for kind, system in campaigns(a.part):
             faults = make(program, system, kind, runs(kind, a.faults), a.seed)
             out = resume(program, SYSTEMS[system], faults)
             extra = sorted(o[4] for o in out if o[1] and o[0] == "done")
@@ -168,10 +187,17 @@ def memory(a):
             v = results[-1]
             print(f"\n{program}, {kind}, {system}: {v['cycles']} cycles, words {v['words']}\n  {v['outcomes']}\n"
                   f"  restarts {v['restarts']}, extra cycles {v['extra_cycles']}", flush=True)
+            if SYSTEMS[system][4] >= 3 and kind not in SOURCES:  # the few that still go wrong, to look at them
+                for f, o in [x for x in zip(faults, out) if "wrong" in result(x[1]) and "no wrong" not in result(x[1])][:5]:
+                    print("  wrong:", f, o, flush=True)
+    done = campaigns(a.part)
     summary = {p: {k: {r["system"]: r["outcomes"] for r in results if (r["program"], r["kind"]) == (p, k)}
-                   for k in KINDS} for p in a.program}
+                   for k in KINDS if k in dict(done)} for p in a.program}
+
+    def same_part(known):  # the published outcomes of the campaigns done here
+        return {p: {k: {s: known.get(p, {}).get(k, {}).get(s) for j, s in done if j == k} for k in summary[p]} for p in summary}
     return reaction.finish(a, {"schema": "fpga-fi-ibex-memory/v1", "fault_model": "wrong bits in one stored word, "
-                               "flips in the processor, wrong inputs, or a cell or flip-flop stuck for good", "results": results}, summary)
+                               "flips in the processor, wrong inputs, or a cell or flip-flop stuck for good", "results": results}, summary, same_part)
 
 
 def check(a):
@@ -180,7 +206,7 @@ def check(a):
         for system, policy in SYSTEMS.items():
             if resume_golden(program, policy)[1] != expected(program):
                 bad.append(f"{program}, {system}: wrong results without a fault")
-        for kind, system in campaigns():
+        for kind, system in campaigns(a.part):
             policy, faults = SYSTEMS[system], make(program, system, kind, 64 if KINDS[kind] is None else 200, a.seed + 7)
             read, _ = words(program, system)
             out = resume(program, policy, faults)
@@ -198,7 +224,8 @@ def check(a):
                     bad.append(f"{program}, {system} {f}: the spare memory did not help, {x}")
                 if kind == ADDRESS and policy[5] and policy[3] and (x[2] or not x[3]):
                     bad.append(f"{program}, {system} {f}: left its place, {x}")
-                if KINDS[kind] and policy[5] and (x[2] or not x[1] or not x[3]):
+                if policy[5] and (KINDS[kind] or kind in (TWO, TOTAL, BLIND)) and (
+                        x[2] or not x[3] or not (x[1] or x[0] == "late")):
                     bad.append(f"{program}, {system} {f}: a wrong bit stayed hidden in the ring, {x}")
                 if KINDS[kind] is None or fine:
                     continue
@@ -232,7 +259,7 @@ def check(a):
 def crosscheck(a):
     exe, failed = ibex.BUILD / "driver_verilator", False
     for program in a.program:
-        for kind, system in campaigns():
+        for kind, system in campaigns(a.part):
             policy, faults = SYSTEMS[system], make(program, system, kind, a.faults, a.seed + 8)
             x, y = resume(program, policy, faults, True), resume(program, policy, faults, True, exe)
             diff = [(f, u, v) for f, u, v in zip(faults, x, y) if u != v or u[0] == "unknown"]
@@ -247,6 +274,7 @@ if __name__ == "__main__":
     ap.add_argument("--faults", type=int)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--program", nargs="+", choices=ibex.PROGRAMS, default=ibex.PROGRAMS)
+    ap.add_argument("--part", nargs=2, type=int, default=(1, 1), metavar=("K", "N"))
     ap.add_argument("--expect", type=Path, help="memory: fail unless the outcomes equal this file")
     args = ap.parse_args()
     args.faults = args.faults or {"memory": 3000}.get(args.cmd, 40)

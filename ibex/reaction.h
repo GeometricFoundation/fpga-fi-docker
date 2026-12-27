@@ -49,14 +49,21 @@
 //   there. The ring of the other path is not connected during a turn;
 // - the invariant of the boundary: every word is stored with its position in space
 //   and time mixed into its check bits, so a word met elsewhere does not fit;
+// - time also closes the doors: in the turn of one path the ports, inputs and stage
+//   counter of the other are not there, and using them counts as an alert;
 // - the closed walk: like a figure that leaves a screen on one side and comes back on
-//   the other, a walker goes round each ring without end, one word in every cycle, and
-//   adds up all stored bits, each word multiplied by x once more than the one before
-//   (in GF(2^64)). Every store changes the expected total by what it really replaced. A round
-//   must close at that total: one wrong bit anywhere, read or not, keeps it open and
-//   counts as an alert. A backup is made, and used, and the end is accepted, only with
-//   a closed round, so nothing leaves before all bits have been counted. A store cannot
-//   hide a wrong bit either, because the total still remembers it.
+//   the other, walkers go round each ring without end and add up all stored bits. Each
+//   bit has a weight of its own, a power of x in GF(2^64), so that one or two wrong bits
+//   never cancel. Every store changes the expected total by what it really replaced. A
+//   round must close at that total: one wrong bit anywhere, read or not, keeps it open
+//   and counts as an alert. A store cannot hide it, the total still remembers it.
+// - two walkers go in opposite directions, each with a total of its own. Both must
+//   close, so one that is broken and always says "closed" is not enough.
+// The walk takes time. The memory has two ports; while a program runs the walkers have
+// one, and a round of 2,048 words takes 4,096 cycles. At the end of a stage, and of the
+// program, the processor is held in reset for a whole new round on both ports, 2,048
+// cycles; only then do results leave, and what the first walker reads is the backup.
+// A restore copies and counts too: 2,048 cycles for each copy that is tried.
 // With one processor each ring is half of the memory, with two a whole memory.
 //
 // "register" can be two names joined by +, the second flipped one cycle later.
@@ -71,6 +78,8 @@
 // a flip-flop stuck for good in one processor. WORD + WORDS is the second memory.
 // address:DATA:BIT is a wrong wire of the memory address, for the next fetch, or the
 // next load or store with DATA.
+// ram2:WORD:MASK:WORD:MASK hits two words, total:RING:WALKER:BIT the total that a walker expects, and
+// blind:WALKER:WORD:MASK a word of the memory while that walker always says "closed".
 // buffer:PATH:WORD:MASK hits a confirmed input on its way to one path.
 //
 // Code 0 is a memory without check bits; with 1 every word is stored with its 7 check bits (32 to
@@ -95,11 +104,14 @@ static uint64_t covers(uint32_t be) {  // stored bits that a store writes anew
 struct Scar { int cycle; uint32_t word; uint64_t bits; bool store; };  // torus: a difference between a ring and its total
 
 static uint64_t around(const Scar &s) {  // what it changes in the total of the walk
-  uint64_t v = s.bits;
-  for (uint32_t i = 0; i < s.word; i++) v = v << 1 ^ (v >> 63 ? 0x1b : 0);
-  return v;
+  static std::vector<uint64_t> weight;  // of bit 0 of each word; every bit has another power of x
+  auto next = [](uint64_t v) { return v << 1 ^ (v >> 63 ? 0x1b : 0); };
+  if (weight.empty())
+    for (uint64_t v = 1, k = 0; k < WORDS * 39; k++, v = next(v)) if (k % 39 == 0) weight.push_back(v);
+  uint64_t v = weight[s.word], total = 0;
+  for (uint64_t m = s.bits; m; m >>= 1, v = next(v)) if (m & 1) total ^= v;
+  return total;
 }
-
 struct Bank {  // a memory with its backups; ram holds what should be there, bad the wrong bits
   std::vector<Scar> scars, backup_scars, older_scars;
   std::vector<uint32_t> ram, backup, older;
@@ -128,6 +140,10 @@ struct Unit {  // one system: a processor with its memory, or two that take turn
   bool escaped = false;  // a wrong value reached the outside world
   std::vector<uint32_t> port = std::vector<uint32_t>(PORTS); uint64_t written = 0;
   std::vector<Waiting> waiting;
+  Waiting pending = {-1, 0, 0, 0, 0, 0, 0};         // torus: the end of a stage, while the walkers count
+  int round = 0;                                    // first cycle of their round
+  uint64_t sum[2][2] = {};                          // wrong bits in the totals of each ring, for each walker
+  int blind = 0;                                    // walkers that always say "closed"
   uint64_t trace = FNV0;
   Bank &mem() { return bank[turn]; }
   uint64_t wrong_bits(const Bank &b, uint32_t i, uint32_t value, uint64_t errors) const {  // of a word that should hold value
@@ -147,7 +163,8 @@ struct Unit {  // one system: a processor with its memory, or two that take turn
     return irv == o.irv && ierr == o.ierr && drv == o.drv && derr == o.derr && ird == o.ird && drd == o.drd && !iflip && !dflip &&
            !restarts && reset == o.reset && !escaped && finish == o.finish && waiting.empty() && o.waiting.empty() &&
            written == o.written && port == o.port && turn == o.turn && bank[0].ram == o.bank[0].ram && bank[1].ram == o.bank[1].ram && latch == o.latch && agreed == o.agreed &&
-           stage == o.stage && first == o.first && since == o.since;
+           stage == o.stage && first == o.first && since == o.since &&
+           pending.cycle == o.pending.cycle && round == o.round;
   }
 };
 
@@ -190,29 +207,49 @@ struct Plant {
     sim.restart();
     for (int i = 0; i < RESET; i++) { sim.eval(0); sim.clock(0); }
   }
-  void next_stage(Unit &u) { if (!gold) longest = std::max(longest, cycle - u.since); u.since = cycle; }
+  void next_stage(Unit &u) { if (!gold && !how.torus) longest = std::max(longest, cycle - u.since); u.since = cycle; }
   static bool whole(const std::vector<Scar> &scars) {
     uint64_t total = 0;
     for (const Scar &s : scars) total ^= around(s);
     return !total;
   }
-  bool closed(const Unit &u, size_t n) const {  // torus: a whole round of every ring, without the stores after n
-    for (int b = 0; how.torus && b < banks(); b++) {
-      std::vector<Scar> now;
-      for (const Scar &s : u.bank[b].scars) if (!s.store || s.cycle <= u.waiting[n].cycle) now.push_back(s);
-      if (!whole(now)) return false;
-    }
+  int met(const Unit &u, int ring, uint32_t i, int walker, bool pause) const {  // when the walker reads this word
+    uint32_t at = how.guard < 6 ? ring * span() + i : i;
+    if (walker) at = WORDS - 1 - at;
+    return u.round + (pause ? at : 2 * at + walker);
+  }
+  bool closed(const Unit &u, bool pause, bool all = false) const {  // torus: this round, or with "all" a later one
+    for (int b = 0; b < banks(); b++)
+      for (int w = 0; w < 2; w++) {
+        uint64_t total = u.sum[b][w];
+        for (const Scar &s : u.bank[b].scars)
+          if (all || s.cycle + (s.store ? how.hold : 0) <= met(u, b, s.word, w, pause)) total ^= around(s);
+        if (total && !(u.blind >> w & 1)) return false;
+      }
     return true;
   }
-  bool walked(const Unit &u) const {  // torus: false if a round ends in this cycle and does not close
-    if (!how.torus || cycle % span()) return true;
-    for (int b = 0; b < banks(); b++) {
-      std::vector<Scar> seen;  // there when the walker came by
-      for (const Scar &s : u.bank[b].scars)
-        if (s.cycle + (s.store ? how.hold : 0) <= cycle - (int)span() + (int)s.word) seen.push_back(s);
-      if (!whole(seen)) return false;
+  void count(Unit &u) {  // torus: the round at the end of a stage is over
+    const uint32_t a = u.pending.address;
+    u.pending.cycle = -1;
+    if (!closed(u, true)) return restart(u);
+    if (a == FINISHED) { u.finish = cycle; return; }
+    if (!save(u, 0)) return restart(u);
+    complete(u);
+    u.turn ^= 1; u.round = cycle + 1;
+  }
+  void complete(Unit &u) {  // a stage is agreed on and saved
+    if (how.guard >= 3) {
+      for (auto &x : u.agreed) release(u, x.first, {cycle, 0, x.second, 15, 0, 0, 0});
+      u.agreed.clear();
     }
-    return true;
+    u.stage++; u.tries = 0;
+    next_stage(u);
+  }
+  bool door(const Unit &u, uint32_t a) const {  // torus: false if this address belongs to the turn of the other path
+    if (!how.torus) return true;
+    const bool twin = a == MIRROR_STAGE || (a - MIRROR) / 4 < LATCHES || (a - MIRROR_INPUT) / 4 < LATCHES;
+    const bool first = a == STAGE || a == FINISHED || (a - PORT) / 4 < LATCHES || (a - INPUT) / 4 < LATCHES;
+    return u.turn ? !first : !twin;
   }
   void scar(Bank &b, uint32_t i, uint64_t bits, bool store) const {
     if (how.torus && bits) b.scars.push_back({cycle, i, bits, store});
@@ -221,23 +258,21 @@ struct Plant {
     const Waiting &w = u.waiting[n];
     uint32_t i = (w.address - PORT) / 4;
     if (w.address == EXCEPTION) return !how.guard;
+    if (w.address < BASE + 4 * WORDS && w.address >= BASE) return true;
+    if (!door(u, w.address)) return false;
     if (w.address == STAGE) { u.first = w.value; u.renew = how.guard >= 3; return true; }
     if (w.address == CHECKPOINT || w.address == MIRROR_STAGE) {
       if (how.guard >= 2 && (~w.value != u.stage + 1 || u.first != u.stage + 1 || !u.latch.empty())) return false;
       if (how.cold != 3) return true;
+      if (how.torus) { u.pending = w; return true; }
       if (!save(u, n)) return false;
-      if (how.guard >= 3) {
-        u.renew = true;
-        for (auto &x : u.agreed) release(u, x.first, {w.cycle, w.address, x.second, 15, 0, 0, 0});
-        u.agreed.clear();
-      }
-      u.stage++; u.tries = 0;
-      next_stage(u);
+      u.renew = how.guard >= 3;
+      complete(u);
       return true;
     }
     if (w.address == FINISHED) {
       if (how.guard >= 2 && gold && (u.stage != gold->stage || !u.latch.empty())) return false;
-      if (!closed(u, n)) return false;
+      if (how.torus) { u.pending = w; return true; }
       next_stage(u);
       u.finish = cycle;
       return true;
@@ -331,6 +366,18 @@ struct Plant {
       for (Bank &k : u.bank) if (!k.ram.empty() && k.array == (int)c && i - k.base < span()) scar(k, i - k.base, u.stuck(k, i - k.base), false);
       return true;
     }
+    unsigned j; unsigned long long o;
+    if (sscanf(reg.c_str(), "total:%u:%u:%u", &c, &i, &j) == 3) {
+      if (!how.torus || c > 1 || i > 1 || j > 63) return false;
+      u.sum[c][i] ^= 1ull << j;
+      return true;
+    }
+    if (sscanf(reg.c_str(), "blind:%u:%u:%llx", &c, &i, &m) == 3) {
+      if (!how.torus || c > 1) return false;
+      u.blind |= 1 << c;
+      return hit(u, i, m, false);
+    }
+    if (sscanf(reg.c_str(), "ram2:%u:%llx:%u:%llx", &i, &m, &j, &o) == 4) return hit(u, i, m, false) && hit(u, j, o, false);
     int at = 0;
     if (sscanf(reg.c_str(), "stuck:%u:%u:%n", &c, &old, &at) == 2 && at) {
       u.reg = reg.substr(at); u.reg_cpu = c; u.reg_value = old != 0; u.reg_bit = bit;
@@ -338,7 +385,11 @@ struct Plant {
     }
     if (reg.compare(0, 3, "ram")) return false;
     bool both = !reg.compare(0, 11, "ram+backup:");
-    if (sscanf(reg.c_str() + (both ? 11 : 4), "%u:%llx", &i, &m) != 2 || i >= WORDS * banks() || i % WORDS >= span() || !m || m >= most) return false;
+    if (sscanf(reg.c_str() + (both ? 11 : 4), "%u:%llx", &i, &m) != 2) return false;
+    return hit(u, i, m, both);
+  }
+  bool hit(Unit &u, uint32_t i, uint64_t m, bool both) {  // wrong bits in a stored word
+    if (i >= WORDS * banks() || i % WORDS >= span() || !m || m >= (how.code ? 1ull << 39 : 1ull << 32)) return false;
     const int which = i / WORDS;
     Bank &k = u.bank[which];
     i %= WORDS;
@@ -358,17 +409,19 @@ struct Plant {
     return true;
   }
   bool save(Unit &u, size_t n) {  // all memories, at waiting store n; the later ones are not part of the backup
-    if (!closed(u, n)) return false;
+    std::vector<Scar> copied[2];  // torus: wrong bits that were there when the first walker made the copy
     std::vector<uint32_t> ram[2]; std::map<uint32_t, uint64_t> bad[2];
     for (int b = 0; b < banks(); b++) {
       const Bank &k = u.bank[b];
       ram[b] = k.ram; bad[b] = k.bad;
-      for (size_t j = u.waiting.size(); --j > n;) {
+      for (size_t j = u.waiting.size(); j-- > n + 1;) {
         uint32_t w = (u.waiting[j].address - BASE) / 4;
         if (w < WORDS && u.waiting[j].bank == b) { ram[b][w] = u.waiting[j].old; bad[b][w] = u.waiting[j].old_bad; }
       }
+      for (const Scar &s : k.scars)
+        if (s.cycle <= met(u, b, s.word, 0, true)) copied[b].push_back(s); else bad[b][s.word] ^= s.bits;
       const uint32_t cell = u.cell.word - k.base;
-      if (k.array == u.cell.array && cell < span()) {
+      if (!how.torus && k.array == u.cell.array && cell < span()) {
         auto e = bad[b].find(cell);
         bad[b][cell] = u.wrong_bits(k, cell, ram[b][cell], e == bad[b].end() ? 0 : e->second);
       }
@@ -378,7 +431,7 @@ struct Plant {
     for (int b = 0; b < banks(); b++) {
       Bank &k = u.bank[b];
       if (how.guard >= 3) { k.older = k.backup; k.older_bad = k.backup_bad; k.older_scars = k.backup_scars; }
-      k.backup = ram[b]; k.backup_bad = bad[b]; k.backup_scars.clear();
+      k.backup = ram[b]; k.backup_bad = bad[b]; k.backup_scars = copied[b];
     }
     return true;
   }
@@ -386,6 +439,7 @@ struct Plant {
     if (cycle <= last_input && ((u.source.mask && !u.given) || u.wrong[0] || u.wrong[1] || u.buffer.mask)) return false;
     if (u.cell.array >= 0 || !u.reg.empty() || u.wire >= 0) return false;
     for (int b = 0; b < 2; b++) {
+      if (u.sum[b][0] || u.sum[b][1]) return false;
       if (!u.bank[b].scars.empty()) return false;  // the walk will find it
       if (how.cold == 3 && how.code && !u.bank[b].bad.empty()) return false;  // the next checkpoint reads every word
       for (auto &e : u.bank[b].bad) { auto r = read.find(b * WORDS + e.first); if (r != read.end() && r->second >= cycle) return false; }
@@ -409,6 +463,7 @@ struct Plant {
     if (!get(O_WE, 1, l)) {
       const uint32_t in = (a - INPUT) / 4, twin = (a - MIRROR_INPUT) / 4;
       if (i < WORDS) fetch(u, true, i, u.drd, u.dflip);
+      else if (!door(u, a)) u.derr = 1;
       else if (how.guard >= 2 && a == TURN) u.drd = banks() == 2 ? u.turn + 1 : 0;
       else if (how.guard >= 2 && in < inputs.size()) feed(u, 0, in);
       else if (how.guard >= 2 && twin < inputs.size()) feed(u, 1, twin);
@@ -467,6 +522,8 @@ struct Plant {
       last &= whole(k.backup_scars) && trusted(k.backup_bad);
       before &= &k == &u.bank[1] && banks() == 1 ? true : !k.older.empty() && whole(k.older_scars) && trusted(k.older_bad);
     }
+    int copying = 0;  // torus: cycles to copy and count, for each copy that is tried
+    if (how.torus) copying = WORDS * (1 + (!last && u.tries < 2 && !stale) + (!last && !before && !stale));
     for (Bank &k : u.bank) {
       if (k.ram.empty() || !how.cold) continue;
       if (how.cold == 3 && last) {
@@ -488,7 +545,9 @@ struct Plant {
       else { u.stage = 0; u.tries = 0; }
     }
     u.turn = 0;
-    u.latch.clear(); u.agreed.clear(); u.given = false; u.buffer = {}; u.first = 0; u.since = cycle;
+    u.latch.clear(); u.agreed.clear(); u.given = false; u.buffer = {}; u.first = 0; u.since = cycle + copying;
+    u.reset += copying; u.round = cycle + 1 + copying; u.pending.cycle = -1;
+    memset(u.sum, 0, sizeof u.sum);
     u.restarts++;
   }
   void step() {
@@ -496,7 +555,7 @@ struct Plant {
     memset(sim.in, 0, sizeof sim.in);
     for (size_t l = 0; l < unit.size(); l++) {
       const Unit &u = unit[l]; W m = (W)1 << l;
-      if (u.reset) run &= ~m;
+      if (u.reset || u.pending.cycle >= 0) run &= ~m;
       if (u.irv) sim.in[I_IRV] |= m;
       if (u.ierr) sim.in[I_IERR] |= m;
       if (u.drv) sim.in[I_DRV] |= m;
@@ -512,17 +571,25 @@ struct Plant {
       Unit &u = unit[l];
       u.quiet();
       if (u.finish >= 0) continue;
+      if (u.pending.cycle >= 0) { if (cycle - u.round + 1 == (int)WORDS) count(u); continue; }
+      if (how.torus && cycle - u.round + 1 == 2 * (int)WORDS) {
+        if (!closed(u, false)) { restart(u); continue; }
+        u.round = cycle + 1;
+      }
       if (u.reset) { u.reset--; continue; }
       for (uint32_t v : {get(0, O_IADDR, l), get(O_IADDR, 32, l), get(O_DADDR, 32, l), get(O_WDATA, 32, l)})
         u.trace = (u.trace ^ v) * FNV;
       const bool late = how.guard && gold && cycle - u.since > longest + longest / 4 + 100;
       if (late || (how.react && get(O_MINOR, 3, l))) { restart(u, true); continue; }
-      if (!walked(u)) { restart(u); continue; }
       access(u, l);
       size_t n = 0; bool good = true;
-      while (good && !u.renew && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) good = deliver(u, n++);
+      while (good && !u.renew && u.pending.cycle < 0 && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) good = deliver(u, n++);
       u.waiting.erase(u.waiting.begin(), u.waiting.begin() + n);
       if (!good) restart(u);
+      else if (u.pending.cycle >= 0) {  // the processor waits, and nothing it did later counts
+        if (!gold) longest = std::max(longest, cycle - u.since);
+        drop(u); u.round = cycle + 1;
+      }
       else if (u.renew) { drop(u); if (banks() == 2) u.turn ^= 1; }
     }
     sim.clock(run); cycle++;
@@ -606,13 +673,15 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
       }
       if (open) y.step();
     }
-    // End, restarts, wrong value sent out, all final outputs right, extra cycles, trace.
+    // End, restarts, wrong value sent out, all final outputs right, extra cycles, trace. The end is "late" with
+    // the torus if a wrong bit came after the last count had passed: the next round finds it.
     for (int l = 0; l < n; l++) {
       const Unit &u = last[l];
       if (end[l] == "unknown") { printf("unknown\n"); continue; }
       bool same = end[l] == "same", done = same || end[l] == "done";
       bool right = same || (done && u.written == gold.written && u.port == gold.port);
-      printf("%s %d %d %d %d %016llx\n", done ? "done" : end[l].c_str(), u.restarts, u.escaped, right,
+      const bool late = how.torus && end[l] == "done" && !u.restarts && !y.closed(u, false, true);
+      printf("%s %d %d %d %d %016llx\n", late ? "late" : done ? "done" : end[l].c_str(), u.restarts, u.escaped, right,
              end[l] == "done" ? u.finish - gold.finish : 0, (unsigned long long)u.trace);
     }
   }
