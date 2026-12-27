@@ -7,8 +7,10 @@
 //   driver list   PROGRAM.bin            flip-flops under u_dut (gates only)
 //   driver golden PROGRAM.bin            fault-free run and its results
 //   driver run    PROGRAM.bin [full] < "cycle register bit" lines
+//   driver multi  PROGRAM.bin [full] < "n cycle register bit cycle register bit ..." lines, cycles in order
+//   driver resume PROGRAM.bin REACT HOLD COLD golden|full|fast < "cycle register bit" lines
 //
-// Alerts are recorded but never acted on, so each run also shows what the
+// "resume" adds a system that reacts to alerts, see reaction.h. In all others alerts are recorded but never acted on, so each run also shows what the
 // fault would have done to a processor without lockstep.
 // With "full" every run goes to its end and prints a hash of all outputs in
 // all cycles. Without it a run stops as soon as its outcome is certain.
@@ -55,7 +57,7 @@ struct Sim {
     bits(out + O_BE, 4, top->data_be_o); bits(out + O_IADDR, 32, top->instr_addr_o);
     bits(out + O_DADDR, 32, top->data_addr_o); bits(out + O_WDATA, 32, top->data_wdata_o);
   }
-  void clock(int) { top->clk_i = 1; top->eval(); }
+  void clock(W) { top->clk_i = 1; top->eval(); }
   static vpiHandle find(std::string n) {
     vpiHandle h = vpi_handle_by_name(const_cast<char *>(n.c_str()), nullptr);
     size_t at = n.find(".genblk"), dot = at == std::string::npos ? at : n.find('.', at + 1);
@@ -105,7 +107,7 @@ struct Sim {
   Sim() { for (int i = 0; i < N_FF; i++) if (!strncmp(ff_name[i], "u_dut.", 6)) index[{ff_name[i], ff_bit[i]}] = i; }
   void restart() { memset(s, 0, sizeof s); }
   void eval(int) { gates_eval(in, s, out); }
-  void clock(int rst) { gates_clock(in, s, rst); }
+  void clock(W run) { gates_clock(in, s, run); }  // bit l is 0 while run l is in reset
   bool flip(const std::string &reg, int bit, int lane) {
     auto i = index.find({reg, bit});
     if (i == index.end()) return false;
@@ -227,14 +229,17 @@ struct Bench {
           h.trace = (h.trace ^ v) * FNV;
       access(l);
     }
-    sim.clock(1); cycle++;
+    sim.clock(~(W)0); cycle++;
   }
 };
 
-struct Fault { int cycle; std::string reg; int bit; };
+struct Flip { int cycle; std::string reg; int bit; };
+typedef std::vector<Flip> Fault;  // in order of cycle
+
+#include "reaction.h"
 
 int main(int argc, char **argv) {
-  if (argc < 3) { fprintf(stderr, "usage: driver list|golden|run PROGRAM.bin [full]\n"); return 2; }
+  if (argc < 3) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
   std::string cmd = argv[1];
   bool full = argc > 3 && !strcmp(argv[3], "full");
   Bench b;
@@ -243,6 +248,12 @@ int main(int argc, char **argv) {
   FILE *f = fopen(argv[2], "rb");
   if (!f || !fread(image.data(), 1, WORDS * 4, f) || fgetc(f) != EOF) { fprintf(stderr, "cannot load %s\n", argv[2]); return 2; }
   fclose(f);
+
+  if (cmd == "resume") {
+    if (argc < 6) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
+    std::string last = argc > 6 ? argv[6] : "";
+    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]) != 0}, last == "golden", last == "full");
+  }
 
   // Fault-free run. states[c] and hosts[c] hold the situation after cycle c.
   b.record = true;
@@ -268,16 +279,20 @@ int main(int argc, char **argv) {
   }
 
   std::vector<Fault> faults;
-  for (Fault x; std::cin >> x.cycle >> x.reg >> x.bit;) {
-    if (x.cycle < 0 || x.cycle >= gold.finish) { fprintf(stderr, "cycle out of range\n"); return 2; }
-    faults.push_back(x);
+  for (int n = 1; cmd != "multi" || std::cin >> n;) {
+    Fault f(std::max(n, 1));
+    for (auto &x : f) std::cin >> x.cycle >> x.reg >> x.bit;
+    if (!std::cin) break;
+    for (size_t i = 0; i < f.size(); i++)
+      if (f[i].cycle < (i ? f[i - 1].cycle : 0) || f[i].cycle >= gold.finish) { fprintf(stderr, "cycle out of range\n"); return 2; }
+    faults.push_back(f);
   }
   for (size_t at = 0; at < faults.size(); at += LANES) {
     // The bit flips right after the clock edge that ends its cycle.
     int n = std::min<size_t>(LANES, faults.size() - at);
     const Fault *x = &faults[at];
     int first = end;
-    for (int l = 0; l < n; l++) first = std::min(first, x[l].cycle);
+    for (int l = 0; l < n; l++) first = std::min(first, x[l][0].cycle);
     if (Sim::snapshots) {
       std::vector<uint32_t> now = image;
       for (auto &w : b.log) { if (w.cycle > first) break; now[w.word] = w.value; }
@@ -289,13 +304,16 @@ int main(int argc, char **argv) {
     // same_main: the main core is back on the fault-free path, so its results are settled.
     std::vector<char> flipped(n), known(n, 1), done(n), same_main(n), same_all(n);
     std::vector<uint64_t> ends(n);
+    std::vector<size_t> next(n);
     int open = n;
     while (open) {
       bool flips = false;
       for (int l = 0; l < n; l++)
-        if (!flipped[l] && x[l].cycle == b.cycle - 1) {
-          flipped[l] = flips = true;
-          known[l] = b.sim.flip(x[l].reg, x[l].bit, l);
+        for (; next[l] < x[l].size() && x[l][next[l]].cycle == b.cycle - 1; next[l]++) {
+          const Flip &p = x[l][next[l]];
+          flips = true;
+          known[l] = b.sim.flip(p.reg, p.bit, l) && known[l];
+          flipped[l] = next[l] + 1 == x[l].size();  // the outcome is judged after the last flip
         }
       if (flips) b.sim.settle();
       if (Sim::snapshots && !full && b.cycle <= end) {
@@ -336,9 +354,9 @@ int main(int argc, char **argv) {
       else if (h.status == TRAPPED) kind = "trap";
       else if (h.status == RUNNING) kind = "hang";
       else kind = h.outputs != gold.outputs ? "wrong" : same_all[l] ? "masked" : "latent";
-      // Outcome, alert bits, cycles from the flip to the first alert and to the first different store.
-      printf("%s %d %d %d %016llx\n", kind, h.alarm, h.alarm_at < 0 ? -1 : h.alarm_at - x[l].cycle,
-             h.store_at < 0 ? -1 : h.store_at - x[l].cycle, (unsigned long long)ends[l]);
+      // Outcome, alert bits, cycles from the first flip to the first alert and to the first different store.
+      printf("%s %d %d %d %016llx\n", kind, h.alarm, h.alarm_at < 0 ? -1 : h.alarm_at - x[l][0].cycle,
+             h.store_at < 0 ? -1 : h.store_at - x[l][0].cycle, (unsigned long long)ends[l]);
     }
   }
   return 0;

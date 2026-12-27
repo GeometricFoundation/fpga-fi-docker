@@ -49,13 +49,13 @@ def sources():
 
 
 def programs():
-    for p in PROGRAMS:
-        elf, img = BUILD / f"{p}.elf", BUILD / f"{p}.bin"
+    for p, source, name in [(p, *x) for p in PROGRAMS for x in (("main.c", p), ("resume.c", f"{p}-resume"))]:
+        elf, img = BUILD / f"{name}.elf", BUILD / f"{name}.bin"
         call("riscv64-unknown-elf-gcc", "-march=rv32imc_zicsr", "-mabi=ilp32", "-Os", "-Wall", "-ffreestanding",
              "-nostdlib", "-static", "-Wl,--build-id=none", f"-D{p.upper()}", "-T", HERE / "programs/link.ld",
-             HERE / "programs/start.S", HERE / "programs/main.c", "-o", elf)
+             HERE / "programs/start.S", HERE / "programs" / source, "-o", elf)
         call("riscv64-unknown-elf-objcopy", "-O", "binary", elf, img)
-        print(p, img.stat().st_size, "bytes")
+        print(name, img.stat().st_size, "bytes")
 
 
 FF = {"$_DFF_P_": None, "$_DFF_PN0_": 0, "$_DFF_PN1_": 1}  # type: reset value
@@ -104,6 +104,7 @@ def flip_flops():
     names = register_names(mod)
     return {names[b] for n, c in mod["cells"].items() if "Q" in c["connections"] and "u_dut." in n
             for b in c["connections"]["Q"]}
+
 
 def generate():
     """Write the netlist as C++ in which every signal bit is a 64-bit word."""
@@ -166,12 +167,12 @@ def generate():
     text += ["static void gates_reset(W *s) {",
              *(f"s[{i}] = " + (f"s[{i}] | ~s[{r}];" if value[i] else f"s[{i}] & s[{r}];") for i, r in local.items()),
              "}"]
-    # The harness holds the reset only at start-up, across whole clock cycles.
-    text += ["static void gates_clock([[maybe_unused]] const W *in, W *s, int rst) {", "static W n[N_FF];",
+    # The reset is held across whole clock cycles. Bit l of run is 0 while run l is in reset.
+    text += ["static void gates_clock([[maybe_unused]] const W *in, W *s, W run) {", "static W n[N_FF];",
              *(f"n[{i}] = " + (d if i not in local else f"(({d}) | ~s[{local[i]}])" if value[i]
                                else f"(({d}) & s[{local[i]}])") + ";" for i, d in enumerate(data)),
-             "if (!rst) {",
-             *(f"n[{i}] = {'~(W)0' if v else '0'};" for i, v in enumerate(value) if v is not None and i not in local),
+             "if (~run) {",
+             *(f"n[{i}] {'|= ~run' if v else '&= run'};" for i, v in enumerate(value) if v is not None and i not in local),
              "}", "memcpy(s, n, sizeof n);", "gates_reset(s);", "}"]
     (BUILD / "gates.h").write_text("\n".join(text) + "\n")
     print(f"{len(order)} gates, {len(ffs)} flip-flops, {n_main} outside the lockstep block, "
