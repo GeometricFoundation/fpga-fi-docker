@@ -161,6 +161,7 @@ ALONE void twin(void) {
 #endif
 
 int main(void) {
-  while (done < STAGES || twin_done < STAGES) { first(); twin(); }
+  while (done < STAGES || twin_done < STAGES)  // whose turn it is, also after a reset
+    if (done == twin_done) first(); else twin();
   return 0;
 }
