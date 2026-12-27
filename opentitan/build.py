@@ -9,6 +9,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -21,8 +22,15 @@ RAW = f"https://raw.githubusercontent.com/{PINS['repository']}/{PINS['commit']}/
 
 
 def get(url, digest):
-    with urllib.request.urlopen(url, timeout=60) as r:
-        data = r.read()
+    for wait in (2, 5, 15, 30, None):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                data = r.read()
+            break
+        except OSError as e:  # busy server: try again, then give up
+            if wait is None:
+                raise SystemExit(f"{url}: {e}")
+            time.sleep(wait)
     got = hashlib.sha256(data).hexdigest()
     if not digest:
         print("no pinned SHA-256:", url, got)
