@@ -1,0 +1,699 @@
+{
+  "schema": "fpga-fi-ibex/v1",
+  "data_origin": "simulation",
+  "design": {
+    "name": "Ibex with lockstep (SecureIbex)",
+    "repository": "lowRISC/opentitan",
+    "commit": "33741b2936d0e9f2f9b5394cabd9daf6dc861fe0",
+    "sources_sha256": "fc23908f1d4fa0aa915e61b513eccc6da46c27b84bca80e722f0f12ca6e1a38f"
+  },
+  "tools": {
+    "sv2v": "v0.0.13",
+    "yosys": "Yosys 0.33 (git sha1 2584903a060)",
+    "gcc": "riscv64-unknown-elf-gcc (13.2.0-11ubuntu1+12) 13.2.0"
+  },
+  "harness_sha256": {
+    "driver.cpp": "20c1bf8dc59ebdb0cabe7433f9732b32cbd1eac30890f53d58863232dc2b1442",
+    "harness.sv": "7d89ba362e838e47777389fb4a51e8f59065891252f7a8c88b2eb82cb2c86595",
+    "run.py": "cf9bf904c10da09a8dfd066f12b42e9b059f3bbab500e40a7f5b9964b9b1fd96",
+    "compile.py": "196af13d4fe5e4607aeb48cbbe877a777410464a6e83c80bed50355d8e682b61"
+  },
+  "fault_model": "one bit flip in one flip-flop",
+  "flip_flops": 5586,
+  "results": [
+    {
+      "program": "crc",
+      "program_sha256": "019ebb22ccac20c28b0d842ee11dc7250b2e2b1a88965432076bc417e44863aa",
+      "seed": 42,
+      "cycles": 4830,
+      "fault_free_trace": "89d11a7aa6a0cff2",
+      "fault_space": 26980380,
+      "injected": 60000,
+      "parts": {
+        "main": {
+          "flip_flops": 2363,
+          "injected": 25292,
+          "outcomes": {
+            "correct+alert": 2145,
+            "hang+alert": 348,
+            "latent": 15223,
+            "masked": 3580,
+            "trap+alert": 2170,
+            "wrong+alert": 1826
+          },
+          "failures": {
+            "count": 4344,
+            "of": 25292,
+            "rate": 0.171754,
+            "interval": [
+              0.167156,
+              0.176452
+            ]
+          },
+          "failures_without_alert": {
+            "count": 0,
+            "of": 25292,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000152
+            ]
+          },
+          "alert_without_failure": {
+            "count": 2145,
+            "of": 25292,
+            "rate": 0.084809,
+            "interval": [
+              0.081439,
+              0.088306
+            ]
+          }
+        },
+        "lockstep": {
+          "flip_flops": 3223,
+          "injected": 34708,
+          "outcomes": {
+            "correct+alert": 20898,
+            "latent": 10009,
+            "masked": 3801
+          },
+          "failures": {
+            "count": 0,
+            "of": 34708,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000111
+            ]
+          },
+          "failures_without_alert": {
+            "count": 0,
+            "of": 34708,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000111
+            ]
+          },
+          "alert_without_failure": {
+            "count": 20898,
+            "of": 34708,
+            "rate": 0.602109,
+            "interval": [
+              0.596949,
+              0.607247
+            ]
+          }
+        }
+      },
+      "groups": {
+        "register file": {
+          "part": "main",
+          "flip_flops": 1024,
+          "injected": 11049,
+          "outcomes": {
+            "correct+alert": 329,
+            "hang+alert": 222,
+            "latent": 6947,
+            "masked": 821,
+            "trap+alert": 1485,
+            "wrong+alert": 1245
+          }
+        },
+        "fetch": {
+          "part": "main",
+          "flip_flops": 387,
+          "injected": 4129,
+          "outcomes": {
+            "correct+alert": 642,
+            "hang+alert": 42,
+            "latent": 1205,
+            "masked": 1278,
+            "trap+alert": 670,
+            "wrong+alert": 292
+          }
+        },
+        "decode and control": {
+          "part": "main",
+          "flip_flops": 117,
+          "injected": 1240,
+          "outcomes": {
+            "correct+alert": 22,
+            "hang+alert": 8,
+            "latent": 1051,
+            "masked": 122,
+            "wrong+alert": 37
+          }
+        },
+        "multiply and divide": {
+          "part": "main",
+          "flip_flops": 74,
+          "injected": 780,
+          "outcomes": {
+            "correct+alert": 1,
+            "latent": 778,
+            "wrong+alert": 1
+          }
+        },
+        "load and store": {
+          "part": "main",
+          "flip_flops": 70,
+          "injected": 700,
+          "outcomes": {
+            "correct+alert": 341,
+            "hang+alert": 21,
+            "latent": 241,
+            "masked": 84,
+            "trap+alert": 3,
+            "wrong+alert": 10
+          }
+        },
+        "write-back": {
+          "part": "main",
+          "flip_flops": 146,
+          "injected": 1609,
+          "outcomes": {
+            "correct+alert": 88,
+            "hang+alert": 34,
+            "latent": 25,
+            "masked": 1209,
+            "trap+alert": 12,
+            "wrong+alert": 241
+          }
+        },
+        "control registers": {
+          "part": "main",
+          "flip_flops": 538,
+          "injected": 5706,
+          "outcomes": {
+            "correct+alert": 707,
+            "hang+alert": 21,
+            "latent": 4976,
+            "masked": 2
+          }
+        },
+        "clock control": {
+          "part": "main",
+          "flip_flops": 7,
+          "injected": 79,
+          "outcomes": {
+            "correct+alert": 15,
+            "masked": 64
+          }
+        },
+        "shadow core": {
+          "part": "lockstep",
+          "flip_flops": 1332,
+          "injected": 14400,
+          "outcomes": {
+            "correct+alert": 3241,
+            "latent": 8468,
+            "masked": 2691
+          }
+        },
+        "shadow register file": {
+          "part": "lockstep",
+          "flip_flops": 224,
+          "injected": 2409,
+          "outcomes": {
+            "correct+alert": 702,
+            "latent": 1541,
+            "masked": 166
+          }
+        },
+        "delay and comparison": {
+          "part": "lockstep",
+          "flip_flops": 1667,
+          "injected": 17899,
+          "outcomes": {
+            "correct+alert": 16955,
+            "masked": 944
+          }
+        }
+      },
+      "failures_without_alert": [],
+      "cycles_from_fault_to_alert": {
+        "median": 6,
+        "p90": 629,
+        "p99": 4198,
+        "max": 4809
+      },
+      "alert_against_first_different_store": {
+        "before": 3968,
+        "same_cycle": 19,
+        "after": 357,
+        "latest_cycles_after": 2
+      }
+    },
+    {
+      "program": "matrix",
+      "program_sha256": "ae82be0f0faf5ca84e812d0d824cb379dddeffbcd7d23dcd62158d5c60554cfd",
+      "seed": 42,
+      "cycles": 2814,
+      "fault_free_trace": "bc6af71dfc15938d",
+      "fault_space": 15719004,
+      "injected": 60000,
+      "parts": {
+        "main": {
+          "flip_flops": 2363,
+          "injected": 25310,
+          "outcomes": {
+            "correct+alert": 2017,
+            "hang+alert": 268,
+            "latent": 13806,
+            "masked": 4341,
+            "trap+alert": 3489,
+            "wrong+alert": 1389
+          },
+          "failures": {
+            "count": 5146,
+            "of": 25310,
+            "rate": 0.203319,
+            "interval": [
+              0.198406,
+              0.208322
+            ]
+          },
+          "failures_without_alert": {
+            "count": 0,
+            "of": 25310,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000152
+            ]
+          },
+          "alert_without_failure": {
+            "count": 2017,
+            "of": 25310,
+            "rate": 0.079692,
+            "interval": [
+              0.076419,
+              0.083092
+            ]
+          }
+        },
+        "lockstep": {
+          "flip_flops": 3223,
+          "injected": 34690,
+          "outcomes": {
+            "correct+alert": 21216,
+            "latent": 9299,
+            "masked": 4175
+          },
+          "failures": {
+            "count": 0,
+            "of": 34690,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000111
+            ]
+          },
+          "failures_without_alert": {
+            "count": 0,
+            "of": 34690,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000111
+            ]
+          },
+          "alert_without_failure": {
+            "count": 21216,
+            "of": 34690,
+            "rate": 0.611588,
+            "interval": [
+              0.606447,
+              0.616705
+            ]
+          }
+        }
+      },
+      "groups": {
+        "register file": {
+          "part": "main",
+          "flip_flops": 1024,
+          "injected": 11017,
+          "outcomes": {
+            "correct+alert": 322,
+            "hang+alert": 195,
+            "latent": 5811,
+            "masked": 1322,
+            "trap+alert": 2522,
+            "wrong+alert": 845
+          }
+        },
+        "fetch": {
+          "part": "main",
+          "flip_flops": 387,
+          "injected": 4171,
+          "outcomes": {
+            "correct+alert": 515,
+            "hang+alert": 23,
+            "latent": 1245,
+            "masked": 1194,
+            "trap+alert": 858,
+            "wrong+alert": 336
+          }
+        },
+        "decode and control": {
+          "part": "main",
+          "flip_flops": 117,
+          "injected": 1267,
+          "outcomes": {
+            "correct+alert": 16,
+            "hang+alert": 9,
+            "latent": 734,
+            "masked": 479,
+            "trap+alert": 3,
+            "wrong+alert": 26
+          }
+        },
+        "multiply and divide": {
+          "part": "main",
+          "flip_flops": 74,
+          "injected": 823,
+          "outcomes": {
+            "correct+alert": 23,
+            "latent": 788,
+            "wrong+alert": 12
+          }
+        },
+        "load and store": {
+          "part": "main",
+          "flip_flops": 70,
+          "injected": 723,
+          "outcomes": {
+            "correct+alert": 352,
+            "hang+alert": 11,
+            "latent": 250,
+            "masked": 86,
+            "trap+alert": 10,
+            "wrong+alert": 14
+          }
+        },
+        "write-back": {
+          "part": "main",
+          "flip_flops": 146,
+          "injected": 1546,
+          "outcomes": {
+            "correct+alert": 57,
+            "hang+alert": 10,
+            "latent": 18,
+            "masked": 1209,
+            "trap+alert": 96,
+            "wrong+alert": 156
+          }
+        },
+        "control registers": {
+          "part": "main",
+          "flip_flops": 538,
+          "injected": 5694,
+          "outcomes": {
+            "correct+alert": 712,
+            "hang+alert": 20,
+            "latent": 4960,
+            "masked": 2
+          }
+        },
+        "clock control": {
+          "part": "main",
+          "flip_flops": 7,
+          "injected": 69,
+          "outcomes": {
+            "correct+alert": 20,
+            "masked": 49
+          }
+        },
+        "shadow core": {
+          "part": "lockstep",
+          "flip_flops": 1332,
+          "injected": 14299,
+          "outcomes": {
+            "correct+alert": 3257,
+            "latent": 8009,
+            "masked": 3033
+          }
+        },
+        "shadow register file": {
+          "part": "lockstep",
+          "flip_flops": 224,
+          "injected": 2386,
+          "outcomes": {
+            "correct+alert": 806,
+            "latent": 1290,
+            "masked": 290
+          }
+        },
+        "delay and comparison": {
+          "part": "lockstep",
+          "flip_flops": 1667,
+          "injected": 18005,
+          "outcomes": {
+            "correct+alert": 17153,
+            "masked": 852
+          }
+        }
+      },
+      "failures_without_alert": [],
+      "cycles_from_fault_to_alert": {
+        "median": 4,
+        "p90": 73,
+        "p99": 2274,
+        "max": 2785
+      },
+      "alert_against_first_different_store": {
+        "before": 4598,
+        "same_cycle": 97,
+        "after": 451,
+        "latest_cycles_after": 2
+      }
+    },
+    {
+      "program": "sort",
+      "program_sha256": "1b09e3b0d03479c84e478d161f7ba1cd9fcf9beae5e9d60f7363d88c8b5606c9",
+      "seed": 42,
+      "cycles": 2830,
+      "fault_free_trace": "40b8e2bad0cf50b8",
+      "fault_space": 15808380,
+      "injected": 60000,
+      "parts": {
+        "main": {
+          "flip_flops": 2363,
+          "injected": 25326,
+          "outcomes": {
+            "correct+alert": 1921,
+            "hang+alert": 75,
+            "latent": 12659,
+            "masked": 5101,
+            "trap+alert": 2946,
+            "wrong+alert": 2624
+          },
+          "failures": {
+            "count": 5645,
+            "of": 25326,
+            "rate": 0.222893,
+            "interval": [
+              0.21781,
+              0.228061
+            ]
+          },
+          "failures_without_alert": {
+            "count": 0,
+            "of": 25326,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000152
+            ]
+          },
+          "alert_without_failure": {
+            "count": 1921,
+            "of": 25326,
+            "rate": 0.075851,
+            "interval": [
+              0.072654,
+              0.079176
+            ]
+          }
+        },
+        "lockstep": {
+          "flip_flops": 3223,
+          "injected": 34674,
+          "outcomes": {
+            "correct+alert": 21356,
+            "latent": 8301,
+            "masked": 5017
+          },
+          "failures": {
+            "count": 0,
+            "of": 34674,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000111
+            ]
+          },
+          "failures_without_alert": {
+            "count": 0,
+            "of": 34674,
+            "rate": 0.0,
+            "interval": [
+              0.0,
+              0.000111
+            ]
+          },
+          "alert_without_failure": {
+            "count": 21356,
+            "of": 34674,
+            "rate": 0.615908,
+            "interval": [
+              0.610776,
+              0.621014
+            ]
+          }
+        }
+      },
+      "groups": {
+        "register file": {
+          "part": "main",
+          "flip_flops": 1024,
+          "injected": 11026,
+          "outcomes": {
+            "correct+alert": 61,
+            "hang+alert": 14,
+            "latent": 5673,
+            "masked": 1289,
+            "trap+alert": 2043,
+            "wrong+alert": 1946
+          }
+        },
+        "fetch": {
+          "part": "main",
+          "flip_flops": 387,
+          "injected": 4167,
+          "outcomes": {
+            "correct+alert": 629,
+            "hang+alert": 20,
+            "latent": 1244,
+            "masked": 1062,
+            "trap+alert": 846,
+            "wrong+alert": 366
+          }
+        },
+        "decode and control": {
+          "part": "main",
+          "flip_flops": 117,
+          "injected": 1270,
+          "outcomes": {
+            "correct+alert": 41,
+            "hang+alert": 7,
+            "latent": 436,
+            "masked": 611,
+            "wrong+alert": 175
+          }
+        },
+        "multiply and divide": {
+          "part": "main",
+          "flip_flops": 74,
+          "injected": 824,
+          "outcomes": {
+            "correct+alert": 20,
+            "latent": 84,
+            "masked": 646,
+            "wrong+alert": 74
+          }
+        },
+        "load and store": {
+          "part": "main",
+          "flip_flops": 70,
+          "injected": 721,
+          "outcomes": {
+            "correct+alert": 363,
+            "hang+alert": 10,
+            "latent": 249,
+            "masked": 88,
+            "trap+alert": 2,
+            "wrong+alert": 9
+          }
+        },
+        "write-back": {
+          "part": "main",
+          "flip_flops": 146,
+          "injected": 1549,
+          "outcomes": {
+            "correct+alert": 71,
+            "hang+alert": 7,
+            "latent": 11,
+            "masked": 1351,
+            "trap+alert": 55,
+            "wrong+alert": 54
+          }
+        },
+        "control registers": {
+          "part": "main",
+          "flip_flops": 538,
+          "injected": 5700,
+          "outcomes": {
+            "correct+alert": 716,
+            "hang+alert": 17,
+            "latent": 4962,
+            "masked": 5
+          }
+        },
+        "clock control": {
+          "part": "main",
+          "flip_flops": 7,
+          "injected": 69,
+          "outcomes": {
+            "correct+alert": 20,
+            "masked": 49
+          }
+        },
+        "shadow core": {
+          "part": "lockstep",
+          "flip_flops": 1332,
+          "injected": 14285,
+          "outcomes": {
+            "correct+alert": 3529,
+            "latent": 7061,
+            "masked": 3695
+          }
+        },
+        "shadow register file": {
+          "part": "lockstep",
+          "flip_flops": 224,
+          "injected": 2387,
+          "outcomes": {
+            "correct+alert": 869,
+            "latent": 1240,
+            "masked": 278
+          }
+        },
+        "delay and comparison": {
+          "part": "lockstep",
+          "flip_flops": 1667,
+          "injected": 18002,
+          "outcomes": {
+            "correct+alert": 16958,
+            "masked": 1044
+          }
+        }
+      },
+      "failures_without_alert": [],
+      "cycles_from_fault_to_alert": {
+        "median": 22,
+        "p90": 418,
+        "p99": 2474,
+        "max": 2801
+      },
+      "alert_against_first_different_store": {
+        "before": 5048,
+        "same_cycle": 377,
+        "after": 220,
+        "latest_cycles_after": 2
+      }
+    }
+  ]
+}

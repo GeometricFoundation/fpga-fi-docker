@@ -1,0 +1,328 @@
+{
+  "schema": "fpga-fi-ibex-recovery/v1",
+  "fault_model": "one bit flip in one flip-flop",
+  "results": [
+    {
+      "program": "crc",
+      "policy": "alerts ignored",
+      "cycles": 5242,
+      "injected": 10000,
+      "harmful": {
+        "wrong, no restart": 813
+      },
+      "harmless": {
+        "right, no restart": 9187
+      },
+      "restarts": {
+        "0": 10000
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "crc",
+      "policy": "restart, hold 0",
+      "cycles": 5242,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 813
+      },
+      "harmless": {
+        "not recovered": 3,
+        "recovered": 3806,
+        "right, no restart": 5378
+      },
+      "restarts": {
+        "0": 5378,
+        "1": 4622
+      },
+      "extra_cycles": {
+        "median": 649,
+        "max": 1289
+      }
+    },
+    {
+      "program": "crc",
+      "policy": "restart, hold 1",
+      "cycles": 5242,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 813
+      },
+      "harmless": {
+        "recovered": 3809,
+        "right, no restart": 5378
+      },
+      "restarts": {
+        "0": 5378,
+        "1": 4622
+      },
+      "extra_cycles": {
+        "median": 654,
+        "max": 1289
+      }
+    },
+    {
+      "program": "crc",
+      "policy": "restart, hold 2",
+      "cycles": 5242,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 813
+      },
+      "harmless": {
+        "recovered": 3809,
+        "right, no restart": 5378
+      },
+      "restarts": {
+        "0": 5378,
+        "1": 4622
+      },
+      "extra_cycles": {
+        "median": 654,
+        "max": 1290
+      }
+    },
+    {
+      "program": "crc",
+      "policy": "restart from scratch, hold 2",
+      "cycles": 5242,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 813
+      },
+      "harmless": {
+        "recovered": 3809,
+        "right, no restart": 5378
+      },
+      "restarts": {
+        "0": 5378,
+        "1": 4622
+      },
+      "extra_cycles": {
+        "median": 2713,
+        "max": 5246
+      }
+    },
+    {
+      "program": "matrix",
+      "policy": "alerts ignored",
+      "cycles": 4172,
+      "injected": 10000,
+      "harmful": {
+        "wrong, no restart": 941
+      },
+      "harmless": {
+        "right, no restart": 9059
+      },
+      "restarts": {
+        "0": 10000
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "policy": "restart, hold 0",
+      "cycles": 4172,
+      "injected": 10000,
+      "harmful": {
+        "not recovered": 2,
+        "recovered": 935,
+        "recovered, but a wrong value got out": 4
+      },
+      "harmless": {
+        "not recovered": 6,
+        "recovered": 3858,
+        "right, no restart": 5195
+      },
+      "restarts": {
+        "0": 5195,
+        "1": 4805
+      },
+      "extra_cycles": {
+        "median": 320,
+        "max": 621
+      }
+    },
+    {
+      "program": "matrix",
+      "policy": "restart, hold 1",
+      "cycles": 4172,
+      "injected": 10000,
+      "harmful": {
+        "not recovered": 2,
+        "recovered": 938,
+        "recovered, but a wrong value got out": 1
+      },
+      "harmless": {
+        "recovered": 3864,
+        "right, no restart": 5195
+      },
+      "restarts": {
+        "0": 5195,
+        "1": 4805
+      },
+      "extra_cycles": {
+        "median": 323,
+        "max": 621
+      }
+    },
+    {
+      "program": "matrix",
+      "policy": "restart, hold 2",
+      "cycles": 4172,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 941
+      },
+      "harmless": {
+        "recovered": 3864,
+        "right, no restart": 5195
+      },
+      "restarts": {
+        "0": 5195,
+        "1": 4805
+      },
+      "extra_cycles": {
+        "median": 324,
+        "max": 622
+      }
+    },
+    {
+      "program": "matrix",
+      "policy": "restart from scratch, hold 2",
+      "cycles": 4172,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 941
+      },
+      "harmless": {
+        "recovered": 3864,
+        "right, no restart": 5195
+      },
+      "restarts": {
+        "0": 5195,
+        "1": 4805
+      },
+      "extra_cycles": {
+        "median": 2182,
+        "max": 4176
+      }
+    },
+    {
+      "program": "sort",
+      "policy": "alerts ignored",
+      "cycles": 3672,
+      "injected": 10000,
+      "harmful": {
+        "wrong, no restart": 731
+      },
+      "harmless": {
+        "right, no restart": 9269
+      },
+      "restarts": {
+        "0": 10000
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "policy": "restart, hold 0",
+      "cycles": 3672,
+      "injected": 10000,
+      "harmful": {
+        "not recovered": 1,
+        "recovered": 729,
+        "recovered, but a wrong value got out": 1
+      },
+      "harmless": {
+        "not recovered": 3,
+        "recovered": 3847,
+        "right, no restart": 5419
+      },
+      "restarts": {
+        "0": 5419,
+        "1": 4581
+      },
+      "extra_cycles": {
+        "median": 805,
+        "max": 2341
+      }
+    },
+    {
+      "program": "sort",
+      "policy": "restart, hold 1",
+      "cycles": 3672,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 731
+      },
+      "harmless": {
+        "recovered": 3850,
+        "right, no restart": 5419
+      },
+      "restarts": {
+        "0": 5419,
+        "1": 4581
+      },
+      "extra_cycles": {
+        "median": 808,
+        "max": 2341
+      }
+    },
+    {
+      "program": "sort",
+      "policy": "restart, hold 2",
+      "cycles": 3672,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 731
+      },
+      "harmless": {
+        "recovered": 3851,
+        "right, no restart": 5418
+      },
+      "restarts": {
+        "0": 5418,
+        "1": 4582
+      },
+      "extra_cycles": {
+        "median": 809,
+        "max": 2342
+      }
+    },
+    {
+      "program": "sort",
+      "policy": "restart from scratch, hold 2",
+      "cycles": 3672,
+      "injected": 10000,
+      "harmful": {
+        "recovered": 731
+      },
+      "harmless": {
+        "recovered": 3851,
+        "right, no restart": 5418
+      },
+      "restarts": {
+        "0": 5418,
+        "1": 4582
+      },
+      "extra_cycles": {
+        "median": 1828,
+        "max": 3679
+      }
+    }
+  ],
+  "data_origin": "simulation",
+  "seed": 42,
+  "ibex_commit": "33741b2936d0e9f2f9b5394cabd9daf6dc861fe0",
+  "harness_sha256": {
+    "driver.cpp": "20c1bf8dc59ebdb0cabe7433f9732b32cbd1eac30890f53d58863232dc2b1442",
+    "reaction.h": "cdcbd9aa429ceb374aec9462729fa33466be2d3d9c718a978982019003effd4a",
+    "harness.sv": "7d89ba362e838e47777389fb4a51e8f59065891252f7a8c88b2eb82cb2c86595",
+    "run.py": "cf9bf904c10da09a8dfd066f12b42e9b059f3bbab500e40a7f5b9964b9b1fd96",
+    "reaction.py": "2bf48b79999192d06a12e74e9203ec7e95839e0faeea55db09d2abd3a0339b2c",
+    "compile.py": "196af13d4fe5e4607aeb48cbbe877a777410464a6e83c80bed50355d8e682b61",
+    "programs/main.c": "52e57aa128398abdd9f3c32db02875144f84d9af0a49e49e9d6ffec0511ceb20",
+    "programs/resume.c": "5e19cf10515755cf73feb360c3bee301e10da3d32d67fbb4ed7d496dce73e8d5"
+  }
+}
