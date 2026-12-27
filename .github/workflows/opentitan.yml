@@ -2,9 +2,14 @@ name: OpenTitan
 on:
   push:
     paths: ["opentitan/**", "fi_sim/**", ".github/workflows/opentitan.yml"]
+  pull_request:
+    paths: ["opentitan/**", "fi_sim/**", ".github/workflows/opentitan.yml"]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: opentitan-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   rv-plic:
     runs-on: ubuntu-24.04
@@ -12,22 +17,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys yosys-dev verilator g++
-      - name: Build for CXXRTL
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys verilator g++
+      - name: Build the gate-level simulator
         run: python3 opentitan/build.py
       - name: Checks with known answers
         run: python3 opentitan/run.py check
-      - name: Build for Verilator from the original sources
-        run: python3 opentitan/build.py verilator
-      - name: Compare the two simulators
-        run: python3 opentitan/run.py crosscheck
       - name: Campaigns
         run: time python3 opentitan/run.py campaign
       - uses: actions/upload-artifact@v5
-        if: always()
         with:
           name: opentitan
-          path: |
-            results/
-            opentitan/build/yosys.log
-          if-no-files-found: ignore
+          path: results/
+      - name: Build Verilator from the original sources
+        run: python3 opentitan/build.py verilator
+      - name: Compare the two simulators
+        run: time python3 opentitan/run.py crosscheck
