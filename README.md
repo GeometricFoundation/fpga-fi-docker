@@ -39,6 +39,10 @@ Zero means that none of the faults in this campaign caused a silent failure, not
 
 [`opentitan/`](opentitan/README.md) applies the same method to the interrupt controller of the OpenTitan Earl Grey chip, with firmware that reacts to each fault. With baseline firmware 2.5 to 2.8% of simulated bit flips silently lost an interrupt or hung the bus; firmware that keeps rewriting the configuration registers cut this to 0.9 to 1.1%.
 
+## On a real processor: Ibex with lockstep
+
+[`ibex/`](ibex/README.md) injects faults into the Ibex RISC-V processor and its lockstep shadow core. 17 to 22% of simulated bit flips in the main core broke the running program, and every one of those 15,135 failures raised an alert. In 4 to 9% of them the alert came one or two cycles after the first store that differed from the fault-free run.
+
 ## Archive
 
 The [`results` branch](https://github.com/GeometricFoundation/fpga-fi-docker/tree/results) keeps the full result files of every checked run on `main`, with commit, run and SHA-256 digests.
@@ -50,7 +54,7 @@ The [`results` branch](https://github.com/GeometricFoundation/fpga-fi-docker/tre
 
 ## Limits
 
-These apply to the controller in `rtl/`; the OpenTitan page lists its own.
+These apply to the controller in `rtl/`; the OpenTitan and Ibex pages list their own.
 
 - Only register faults are modelled. Configuration memory, combinational logic, clocks, the voter and the alarm logic are assumed fault-free.
 - The controller was written for this project and has a simplified register interface: it is not a compliant PLIC.
