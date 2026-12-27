@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  simulate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iverilog yosys python3-cryptography
+      - name: Tests, including RTL co-simulation
+        run: make test PYTHON=/usr/bin/python3
+      - name: Compare model and RTL
+        run: make cosim PYTHON=/usr/bin/python3
+      - name: Exhaustive campaigns
+        run: make matrix PYTHON=/usr/bin/python3
+      - name: Synthesis cell counts
+        run: make synth
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: results/
