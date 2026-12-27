@@ -56,10 +56,23 @@ struct Sim {
     bits(out + O_DADDR, 32, top->data_addr_o); bits(out + O_WDATA, 32, top->data_wdata_o);
   }
   void clock(int) { top->clk_i = 1; top->eval(); }
-  bool flip(const std::string &reg, int bit, int) {
-    std::string n = "TOP.ibex_harness." + reg;
+  static vpiHandle find(std::string n) {
     vpiHandle h = vpi_handle_by_name(const_cast<char *>(n.c_str()), nullptr);
+    size_t at = n.find(".genblk"), dot = at == std::string::npos ? at : n.find('.', at + 1);
+    if (h || dot == std::string::npos) return h;
+    return find(n.erase(at, dot - at));  // sv2v adds unnamed blocks of its own
+  }
+  bool flip(const std::string &reg, int bit, int) {
+    vpiHandle h = find("TOP.ibex_harness." + reg);
     if (!h) return false;
+    if (vpi_get(vpiType, h) == vpiMemory) {  // sv2v joins the words of an array, word 0 on top
+      int words = vpi_get(vpiSize, h);
+      vpiHandle w = vpi_handle_by_index(h, 0);
+      int width = w ? vpi_get(vpiSize, w) : 0;
+      if (!w || bit >= words * width) return false;
+      h = vpi_handle_by_index(h, words - 1 - bit / width);
+      bit %= width;
+    }
     int size = vpi_get(vpiSize, h);
     if (bit >= size) { vpi_release_handle(h); return false; }
     s_vpi_value v; v.format = vpiVectorVal;

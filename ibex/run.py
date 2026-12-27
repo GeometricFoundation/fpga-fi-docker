@@ -62,6 +62,7 @@ def unused(bits):
         raise SystemExit("the mapping to gates renamed a register")
     return sorted(before.difference(bits))
 
+
 def inject(program, faults, full=False, exe=DRIVER):
     """Outcome of each (cycle, register, bit), in order, using every CPU:
     [kind, alert bits, cycles to the alert, cycles to the first different store, trace]"""
@@ -157,7 +158,9 @@ def one_campaign(bits, program, n, seed):
                            "outcomes": dict(sorted(table[g].items()))} for g, p, _ in GROUPS},
             "failures_without_alert": silent,
             "cycles_from_fault_to_alert": percentiles(delay),
-            "cycles_from_first_wrong_store_to_alert": {str(k): v for k, v in sorted(lead.items())}}
+            "alert_against_first_different_store": {
+                "before": sum(v for k, v in lead.items() if k < 0), "same_cycle": lead[0],
+                "after": sum(v for k, v in lead.items() if k > 0), "latest_cycles_after": max(lead, default=None)}}
 
 
 def percentiles(c):
@@ -192,7 +195,7 @@ def campaign(a):
             print(f"  {part} ({v['flip_flops']} FF): failures {pct(v['failures'])}; without alert "
                   f"{pct(v['failures_without_alert'])}; alert without failure {pct(v['alert_without_failure'])}")
         print("  cycles from fault to alert:", r["cycles_from_fault_to_alert"])
-        print("  cycles from first wrong store to alert:", r["cycles_from_first_wrong_store_to_alert"])
+        print("  alert against the first different store:", r["alert_against_first_different_store"])
         for g, v in r["groups"].items():
             print(f"    {g:22}{v['flip_flops']:5} FF {v['injected']:6}  {v['outcomes']}")
         for s in r["failures_without_alert"][:40]:
