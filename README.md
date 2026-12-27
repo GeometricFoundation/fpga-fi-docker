@@ -39,6 +39,10 @@ Zero means that none of the faults in this campaign caused a silent failure, not
 
 [`opentitan/`](opentitan/README.md) applies the same method to the interrupt controller of the OpenTitan Earl Grey chip, with firmware that reacts to each fault. With baseline firmware 2.5 to 2.8% of simulated bit flips silently lost an interrupt or hung the bus; firmware that keeps rewriting the configuration registers cut this to 0.9 to 1.1%.
 
+## Archive
+
+The [`results` branch](https://github.com/GeometricFoundation/fpga-fi-docker/tree/results) keeps the full result files of every checked run on `main`, with commit, run and SHA-256 digests.
+
 ## How it is checked
 
 - `fi_sim/model.py` and `rtl/plic_ft.v` describe the same controller. CI runs 2,000 sampled faults for each of the 8 campaigns on both and requires identical outcomes.
