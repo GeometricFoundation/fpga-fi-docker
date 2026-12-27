@@ -224,7 +224,7 @@ struct Plant {
     flip = how.code ? wrong : 0;
   }
   static uint32_t decode(int s, uint32_t v) {  // from the form in which source s sends it
-    if (s == 1) return v >> 11 | v << 21;
+    if (s == 1) return v >> 12 | v << 20;  // an even number: after an odd one, two bits land where the reverse order puts them
     if (s != 2) return v;
     uint32_t w = 0;
     for (int b = 0; b < 32; b++) w |= (v >> b & 1) << (31 - b);

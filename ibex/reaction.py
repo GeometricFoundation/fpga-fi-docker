@@ -29,6 +29,8 @@ def spread(faults, line, *args, exe=DRIVER):
     """Run the driver on every CPU; one list of output words per fault, in order."""
     order = sorted(range(len(faults)), key=lambda i: line(faults[i])[0])  # runs of a batch start together
     size = min(640, 64 * max(1, len(faults) // (64 * (os.cpu_count() or 1))))  # whole batches, work for every CPU
+    if exe != DRIVER:  # Verilator does one run at a time
+        size = -(-len(faults) // (os.cpu_count() or 1)) or 1
     parts = [order[k:k + size] for k in range(0, len(faults), size)]
     result = [None] * len(faults)
 
