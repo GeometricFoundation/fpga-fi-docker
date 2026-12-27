@@ -1,8 +1,8 @@
 """Fault injection campaigns on the OpenTitan RV_PLIC (simulated data).
 
-  python3 opentitan/run.py campaign [--faults 20000]   both firmware versions
+  python3 opentitan/run.py campaign [--faults 200000]   both firmware versions
   python3 opentitan/run.py check                       checks with known answers
-  python3 opentitan/run.py crosscheck [--faults 300]   CXXRTL against Verilator
+  python3 opentitan/run.py crosscheck [--faults 300]   gate netlist against Verilator
 """
 import argparse
 import json
@@ -43,18 +43,15 @@ def driver(*args, stdin="", exe=DRIVER):
 
 def registers(seed):
     """[(name, bit)] for every flip-flop of the PLIC."""
-    bits = []
-    for line in driver("list", 0, seed):
-        name, lsb, width = line.split()
-        bits += [(name, b) for b in range(int(lsb), int(lsb) + int(width))]
-    return sorted(bits)
+    return sorted((n, int(b)) for n, b in map(str.split, driver("list", 0, seed)))
 
 
 def inject(refresh, seed, faults, full=False, exe=DRIVER):
     """Outcome of each (cycle, register, bit), in order, using every CPU."""
     n = os.cpu_count() or 1
     size = max(1, -(-len(faults) // n))
-    parts = [faults[i:i + size] for i in range(0, len(faults), size)]
+    order = sorted(range(len(faults)), key=lambda i: faults[i][0])  # runs of a batch start together
+    parts = [[faults[i] for i in order[k:k + size]] for k in range(0, len(faults), size)]
 
     def job(part):
         text = "".join(f"{c} {r} {b}\n" for c, r, b in part)
@@ -63,7 +60,10 @@ def inject(refresh, seed, faults, full=False, exe=DRIVER):
         out = [line.split() for part in ex.map(job, parts) for line in part]
     if len(out) != len(faults):
         raise SystemExit("driver returned an unexpected number of results")
-    return out
+    result = [None] * len(faults)
+    for i, line in zip(order, out):
+        result[i] = line
+    return result
 
 
 def golden(refresh, seed, exe=DRIVER):
@@ -132,10 +132,9 @@ def check(a):
     """Compare with answers worked out without the simulator."""
     bad = []
     bits = registers(a.seed)
-    q, where = build.register_bits()
-    dut = {b for b in q if any(n.startswith("u_dut.") for n, _ in where.get(b, []))}
-    print(f"flip-flops: netlist {len(dut)}, driver {len(bits)}")
-    if len(dut) != len(bits):
+    count = build.flip_flops()
+    print(f"flip-flops: Yosys {count}, driver {len(bits)}")
+    if count != len(bits):
         bad.append("the driver does not reach every flip-flop")
     names = sorted({r for r, _ in bits})
     print("groups:", dict(Counter(group(r) for r, _ in bits)))
@@ -164,7 +163,7 @@ def check(a):
     if o[1][3] != "spurious":
         bad.append("a flipped software interrupt is not reported")
     # The shortcut (stop when back on the fault-free state) must not change any outcome.
-    faults, _ = sample(bits, info, 400, a.seed + 7)
+    faults, _ = sample(bits, info, 4000, a.seed + 7)
     for f, x, y in zip(faults, inject(0, a.seed, faults), inject(0, a.seed, faults, full=True)):
         if x[3:5] != y[3:5]:
             bad.append(f"{f}: {x[3:5]} with the shortcut, {y[3:5]} without")
@@ -201,5 +200,5 @@ if __name__ == "__main__":
     ap.add_argument("--out", type=Path, default=Path("results/opentitan.json"))
     args = ap.parse_args()
     if args.faults is None:
-        args.faults = 300 if args.cmd == "crosscheck" else 20000
+        args.faults = 300 if args.cmd == "crosscheck" else 200000
     sys.exit({"campaign": campaign, "check": check, "crosscheck": crosscheck}[args.cmd](args))
