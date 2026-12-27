@@ -60,33 +60,39 @@ jobs:
           path: results/
   reaction:
     needs: sources
+    strategy:
+      matrix:
+        part: [check, double, recover]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
       run:
         shell: bash
+    env:
+      PYTHONUNBUFFERED: 1
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/cache@v4  # compile.py checks every file against its SHA-256
+      - uses: actions/cache@v4
         with:
           path: ibex/build/src
           key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys verilator g++ gcc-riscv64-unknown-elf
-      - name: Build the programs and both simulators
-        run: python3 ibex/compile.py && python3 ibex/compile.py verilator
+      - name: Build the programs and the gate-level simulator
+        run: mkdir -p results && python3 ibex/compile.py
       - name: Checks with known answers
-        run: mkdir -p results && time python3 ibex/reaction.py check | tee results/reaction-check.txt
-      - name: Compare the two simulators
-        run: time python3 ibex/reaction.py crosscheck | tee results/reaction-crosscheck.txt
-      - name: Double faults
-        run: time python3 ibex/reaction.py double
-      - name: Recovery
-        run: time python3 ibex/reaction.py recover
+        if: matrix.part == 'check'
+        run: time python3 ibex/reaction.py check | tee results/reaction-check.txt
+      - name: Compare with Verilator, built from the original sources
+        if: matrix.part == 'check'
+        run: python3 ibex/compile.py verilator && time python3 ibex/reaction.py crosscheck | tee results/reaction-crosscheck.txt
+      - name: Campaign
+        if: matrix.part != 'check'
+        run: time python3 ibex/reaction.py ${{ matrix.part }} --expect ibex/expected-reaction.json
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: ibex-reaction
+          name: ibex-${{ matrix.part }}
           path: results/
   archive:
     needs: [lockstep, reaction]
