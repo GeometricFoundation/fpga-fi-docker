@@ -1,4 +1,4 @@
-// The test programs with a twin path. Two paths take turns on one processor,
+// The test programs with a twin path. Two paths take turns on one processor or two,
 // stage by stage. They share no data and never look at each other: each has its
 // own inputs, results and stage counter, and the twin uses other algorithms and
 // keeps its data inverted. Both report every value they produce to the system
@@ -14,6 +14,7 @@
 #define TWIN_INPUT ((const volatile uint32_t *)0x20001400)
 #define FIRST_STAGE (*(volatile uint32_t *)0x20000010)  // end of a stage
 #define TWIN_STAGE (*(volatile uint32_t *)0x20000014)
+#define TURN (*(const volatile uint32_t *)0x20000018)
 #define ALONE __attribute__((noinline, noclone)) static
 
 static volatile uint32_t done, twin_done;  // stages completed; the twin counts down from ~0
@@ -148,7 +149,11 @@ ALONE void twin(void) {
 #endif
 
 int main(void) {
-  while (done < STAGES || twin_done < STAGES)  // whose turn it is, also after a reset
-    if (done == twin_done) first(); else twin();
+  uint32_t turn = TURN;  // with two processors, each with a memory of its own, the system says who runs what
+  if (turn == 1 && done < STAGES) first();
+  if (turn == 2) twin();
+  if (turn == 0)
+    while (done < STAGES || twin_done < STAGES)  // whose turn it is, also after a reset
+      if (done == twin_done) first(); else twin();
   return 0;
 }
