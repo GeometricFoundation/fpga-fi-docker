@@ -20,8 +20,8 @@ Works checked:
 | The centre has no bias (60.02 Hz) | 59.99 Hz on average | Confirmed |
 | Hysteresis removes the false changes caused by noise | 16,837 changes without it, 42 with it, 36 with no noise and no hysteresis | Confirmed |
 | An unauthorised write to the range is found within one period, 0.1 s | True if the monitor reads before the update and the write is still there | Confirmed, with two conditions |
-| The width follows 1.95 − 0.47 e | 49 to 99% of the samples lie below that line | Not reproduced |
-| The width never stays below 0.5 Hz for 5 s | It does in 12 of 36 runs, for up to 196 s | Not reproduced |
+| The width follows 1.95 − 0.47 e | 49 to 99% of the samples lie more than 0.05 Hz below that line | Not reproduced |
+| The width never stays below 0.5 Hz for 5 s | It does in 12 of 36 runs, for up to 196 s (none on the strongest grid); with the hysteresis of A.3 in 4, for up to 45 s | Not reproduced |
 | Recovery takes 8.2 s, in line with the smoothing factor 0.1 | 11.4 s to 63%; the smoothing alone gives 0.95 s* | Not reproduced |
 | Mean detection time 0.12 s, never below 0.10 s | 0.05 s on average, 0.10 s at most* | Not reproduced |
 | The errors of the state machine are lowest at 5 s and 30 s | No error for any of the 494 pairs of thresholds* | Not reproduced |
