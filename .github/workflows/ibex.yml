@@ -20,6 +20,10 @@ jobs:
         shell: bash  # with pipefail, so a failure before "| tee" counts
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/cache@v4  # compile.py checks every file against its SHA-256
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys verilator g++ gcc-riscv64-unknown-elf
       - name: Build the programs and the gate-level simulator
@@ -45,6 +49,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/cache@v4  # compile.py checks every file against its SHA-256
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys verilator g++ gcc-riscv64-unknown-elf
       - name: Build the programs and both simulators
