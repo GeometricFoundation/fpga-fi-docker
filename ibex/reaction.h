@@ -48,7 +48,15 @@
 // - time: the turn, kept by a counter outside the processor, says which ring is
 //   there. The ring of the other path is not connected during a turn;
 // - the invariant of the boundary: every word is stored with its position in space
-//   and time mixed into its check bits, so a word met elsewhere does not fit.
+//   and time mixed into its check bits, so a word met elsewhere does not fit;
+// - the closed walk: like a figure that leaves a screen on one side and comes back on
+//   the other, a walker goes round each ring without end, one word in every cycle, and
+//   adds up all stored bits, each word multiplied by x once more than the one before
+//   (in GF(2^64)). Every store changes the expected total by what it really replaced. A round
+//   must close at that total: one wrong bit anywhere, read or not, keeps it open and
+//   counts as an alert. A backup is made, and used, and the end is accepted, only with
+//   a closed round, so nothing leaves before all bits have been counted. A store cannot
+//   hide a wrong bit either, because the total still remembers it.
 // With one processor each ring is half of the memory, with two a whole memory.
 //
 // "register" can be two names joined by +, the second flipped one cycle later.
@@ -84,7 +92,16 @@ static uint64_t covers(uint32_t be) {  // stored bits that a store writes anew
   return m;
 }
 
+struct Scar { int cycle; uint32_t word; uint64_t bits; bool store; };  // torus: a difference between a ring and its total
+
+static uint64_t around(const Scar &s) {  // what it changes in the total of the walk
+  uint64_t v = s.bits;
+  for (uint32_t i = 0; i < s.word; i++) v = v << 1 ^ (v >> 63 ? 0x1b : 0);
+  return v;
+}
+
 struct Bank {  // a memory with its backups; ram holds what should be there, bad the wrong bits
+  std::vector<Scar> scars, backup_scars, older_scars;
   std::vector<uint32_t> ram, backup, older;
   std::map<uint32_t, uint64_t> bad, backup_bad, older_bad;
   int array = 0; uint32_t base = 0;  // the physical memory in use, and where this one starts in it
@@ -121,6 +138,9 @@ struct Unit {  // one system: a processor with its memory, or two that take turn
   uint64_t wrong_bits(const Bank &b, uint32_t i) const {
     auto e = b.bad.find(i);
     return wrong_bits(b, i, b.ram[i], e == b.bad.end() ? 0 : e->second);
+  }
+  uint64_t stuck(const Bank &b, uint32_t i) const {  // what the broken cell changes in this word
+    return b.array == cell.array && b.base + i == cell.word ? wrong_bits(b, i, b.ram[i], 0) : 0;
   }
   void quiet() { irv = ierr = drv = derr = 0; ird = drd = 0; iflip = dflip = 0; }
   bool same(const Unit &o) const {
@@ -171,6 +191,32 @@ struct Plant {
     for (int i = 0; i < RESET; i++) { sim.eval(0); sim.clock(0); }
   }
   void next_stage(Unit &u) { if (!gold) longest = std::max(longest, cycle - u.since); u.since = cycle; }
+  static bool whole(const std::vector<Scar> &scars) {
+    uint64_t total = 0;
+    for (const Scar &s : scars) total ^= around(s);
+    return !total;
+  }
+  bool closed(const Unit &u, size_t n) const {  // torus: a whole round of every ring, without the stores after n
+    for (int b = 0; how.torus && b < banks(); b++) {
+      std::vector<Scar> now;
+      for (const Scar &s : u.bank[b].scars) if (!s.store || s.cycle <= u.waiting[n].cycle) now.push_back(s);
+      if (!whole(now)) return false;
+    }
+    return true;
+  }
+  bool walked(const Unit &u) const {  // torus: false if a round ends in this cycle and does not close
+    if (!how.torus || cycle % span()) return true;
+    for (int b = 0; b < banks(); b++) {
+      std::vector<Scar> seen;  // there when the walker came by
+      for (const Scar &s : u.bank[b].scars)
+        if (s.cycle + (s.store ? how.hold : 0) <= cycle - (int)span() + (int)s.word) seen.push_back(s);
+      if (!whole(seen)) return false;
+    }
+    return true;
+  }
+  void scar(Bank &b, uint32_t i, uint64_t bits, bool store) const {
+    if (how.torus && bits) b.scars.push_back({cycle, i, bits, store});
+  }
   bool deliver(Unit &u, size_t n) {  // waiting store n leaves; false if the system finds an error
     const Waiting &w = u.waiting[n];
     uint32_t i = (w.address - PORT) / 4;
@@ -191,6 +237,7 @@ struct Plant {
     }
     if (w.address == FINISHED) {
       if (how.guard >= 2 && gold && (u.stage != gold->stage || !u.latch.empty())) return false;
+      if (!closed(u, n)) return false;
       next_stage(u);
       u.finish = cycle;
       return true;
@@ -281,6 +328,7 @@ struct Plant {
     if (sscanf(reg.c_str(), "cell:%u:%u:%u:%u", &c, &i, &valid, &old) == 4) {
       if ((int)c >= cpus || i >= WORDS || valid > 31) return false;
       u.cell = {(int)c, i, (int)valid, old != 0};
+      for (Bank &k : u.bank) if (!k.ram.empty() && k.array == (int)c && i - k.base < span()) scar(k, i - k.base, u.stuck(k, i - k.base), false);
       return true;
     }
     int at = 0;
@@ -295,6 +343,8 @@ struct Plant {
     Bank &k = u.bank[which];
     i %= WORDS;
     if (both) k.backup_bad[i] ^= m;
+    if (both && how.torus) k.backup_scars.push_back({cycle, i, m, false});
+    scar(k, i, m, false);
     for (auto &w : u.waiting)  // stores that are still on their way will overwrite it
       if (w.bank == which && w.address >= BASE && (w.address - BASE) / 4 == i) { w.old_bad ^= m; m &= ~covers(w.be); }
     auto b = k.bad.find(i);
@@ -308,6 +358,7 @@ struct Plant {
     return true;
   }
   bool save(Unit &u, size_t n) {  // all memories, at waiting store n; the later ones are not part of the backup
+    if (!closed(u, n)) return false;
     std::vector<uint32_t> ram[2]; std::map<uint32_t, uint64_t> bad[2];
     for (int b = 0; b < banks(); b++) {
       const Bank &k = u.bank[b];
@@ -326,8 +377,8 @@ struct Plant {
     }
     for (int b = 0; b < banks(); b++) {
       Bank &k = u.bank[b];
-      if (how.guard >= 3) { k.older = k.backup; k.older_bad = k.backup_bad; }
-      k.backup = ram[b]; k.backup_bad = bad[b];
+      if (how.guard >= 3) { k.older = k.backup; k.older_bad = k.backup_bad; k.older_scars = k.backup_scars; }
+      k.backup = ram[b]; k.backup_bad = bad[b]; k.backup_scars.clear();
     }
     return true;
   }
@@ -335,6 +386,7 @@ struct Plant {
     if (cycle <= last_input && ((u.source.mask && !u.given) || u.wrong[0] || u.wrong[1] || u.buffer.mask)) return false;
     if (u.cell.array >= 0 || !u.reg.empty() || u.wire >= 0) return false;
     for (int b = 0; b < 2; b++) {
+      if (!u.bank[b].scars.empty()) return false;  // the walk will find it
       if (how.cold == 3 && how.code && !u.bank[b].bad.empty()) return false;  // the next checkpoint reads every word
       for (auto &e : u.bank[b].bad) { auto r = read.find(b * WORDS + e.first); if (r != read.end() && r->second >= cycle) return false; }
     }
@@ -367,8 +419,13 @@ struct Plant {
     for (int b = 0; b < 4; b++) if (be >> b & 1) mask |= 0xffu << 8 * b;
     if (i < WORDS) {
       int bank = u.turn; const uint64_t here = place(bank, i);
+      const uint32_t meant = i; Bank &right = u.bank[bank];
       misplace(u, true, bank, i);
       Bank &k = u.bank[bank];
+      if (&k != &right || i != meant) {  // one word changes, the total of another place is told
+        const uint64_t change = (k.ram[i] ^ d) & mask;
+        scar(k, i, change, true); scar(right, meant, change, true);
+      }
       auto b = k.bad.find(i);
       uint64_t wrong = b == k.bad.end() ? 0 : b->second;
       u.waiting.push_back({cycle, BASE + 4 * i, d, be, k.ram[i], wrong, bank});
@@ -376,6 +433,7 @@ struct Plant {
       if (how.torus && how.code) wrong ^= here ^ place(bank, i);
       set_bad(k, i, wrong);
       k.ram[i] = (k.ram[i] & ~mask) | (d & mask);
+      scar(k, i, u.stuck(k, i), true);
     } else if (a == FINISHED || a == EXCEPTION || a == CHECKPOINT || (a - PORT) / 4 < PORTS ||
                (how.guard >= 2 && (a == STAGE || a == MIRROR_STAGE || (a - PORT) / 4 < LATCHES || (a - MIRROR) / 4 < LATCHES))) {
       u.waiting.push_back({cycle, a, d, be, 0, 0, -1});
@@ -388,6 +446,9 @@ struct Plant {
       Bank &k = u.bank[u.waiting[i].bank];
       k.ram[w] = u.waiting[i].old; set_bad(k, w, u.waiting[i].old_bad);
     }
+    for (Bank &k : u.bank)
+      for (const Waiting &w : u.waiting)
+        for (size_t i = k.scars.size(); i--;) if (k.scars[i].store && k.scars[i].cycle == w.cycle) k.scars.erase(k.scars.begin() + i);
     u.waiting.clear(); u.quiet();
     u.renew = false; u.reset = RESET;
   }
@@ -403,20 +464,23 @@ struct Plant {
     const bool stale = how.guard >= 3 && u.restarts >= 4;
     bool last = u.tries < 2 && !stale, before = how.guard >= 3 && !stale;
     for (Bank &k : u.bank) {
-      last &= trusted(k.backup_bad);
-      before &= &k == &u.bank[1] && banks() == 1 ? true : !k.older.empty() && trusted(k.older_bad);
+      last &= whole(k.backup_scars) && trusted(k.backup_bad);
+      before &= &k == &u.bank[1] && banks() == 1 ? true : !k.older.empty() && whole(k.older_scars) && trusted(k.older_bad);
     }
     for (Bank &k : u.bank) {
       if (k.ram.empty() || !how.cold) continue;
       if (how.cold == 3 && last) {
-        k.ram = k.backup; k.bad = k.backup_bad;
+        k.ram = k.backup; k.bad = k.backup_bad; k.scars.clear(); k.backup_scars.clear();
       } else if (how.cold == 3 && before) {  // one stage further back
         k.ram = k.backup = k.older; k.bad = k.backup_bad = k.older_bad;
         k.older.clear(); k.older_bad.clear();
+        k.scars.clear(); k.backup_scars.clear(); k.older_scars.clear();
       } else {  // a damaged backup is not used: back to the program image
         const int array = k.array; const uint32_t base = k.base;
         k = Bank(); k.ram = k.backup = image; k.array = array; k.base = base;
       }
+      const uint32_t cell = u.cell.word - k.base;
+      if (k.array == u.cell.array && cell < span()) scar(k, cell, u.stuck(k, cell), false);
     }
     if (how.cold == 3) {
       if (last) u.tries++;
@@ -453,6 +517,7 @@ struct Plant {
         u.trace = (u.trace ^ v) * FNV;
       const bool late = how.guard && gold && cycle - u.since > longest + longest / 4 + 100;
       if (late || (how.react && get(O_MINOR, 3, l))) { restart(u, true); continue; }
+      if (!walked(u)) { restart(u); continue; }
       access(u, l);
       size_t n = 0; bool good = true;
       while (good && !u.renew && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) good = deliver(u, n++);

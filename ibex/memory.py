@@ -198,10 +198,12 @@ def check(a):
                     bad.append(f"{program}, {system} {f}: the spare memory did not help, {x}")
                 if kind == ADDRESS and policy[5] and policy[3] and (x[2] or not x[3]):
                     bad.append(f"{program}, {system} {f}: left its place, {x}")
+                if KINDS[kind] and policy[5] and (x[2] or not x[1] or not x[3]):
+                    bad.append(f"{program}, {system} {f}: a wrong bit stayed hidden in the ring, {x}")
                 if KINDS[kind] is None or fine:
                     continue
                 # A word that is not read again cannot matter, unless the check before a backup finds it.
-                if read.get(int(f[1].split(":")[1]), -1) <= f[0] and not (policy[2] == 3 and policy[3]):
+                if read.get(int(f[1].split(":")[1]), -1) <= f[0] and not (policy[2] == 3 and policy[3]) and not policy[5]:
                     bad.append(f"{program}, {system} {f}: never read again, but {x}")
                 if policy[3] == 2 and kind == "one bit":
                     bad.append(f"{program}, {system} {f}: not corrected, {x}")
