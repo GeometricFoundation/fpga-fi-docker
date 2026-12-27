@@ -201,7 +201,14 @@ def compare(a):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         with zipfile.ZipFile(io.BytesIO(blob)) as z:
-            zipfile.ZipFile(io.BytesIO(z.read("corridor_public_test_vectors.zip"))).extractall(tmp / "published")
+            inner = zipfile.ZipFile(io.BytesIO(z.read("corridor_public_test_vectors.zip")))
+        names = inner.namelist()
+        for name in names:  # they are written with \, so that other tools than Windows' do not find the folders
+            target = tmp / "published" / name.replace("\\", "/")
+            if not target.resolve().is_relative_to((tmp / "published").resolve()):
+                raise SystemExit("unexpected path in the published bundle")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(inner.read(name))
         script = next((tmp / "published").rglob("verify_bundle.py"))
 
         def judge(name, folder, wanted):
@@ -229,11 +236,11 @@ def compare(a):
     wrong = [n for n, r in table.items() if (r["this verifier"] == "PASS") != (r["specification"] == "PASS")]
     agree = sum((r["published script"] == "PASS") == (r["specification"] == "PASS") for r in table.values())
     results = {"cases": len(table), "published script agrees with the specification": agree,
-               "this verifier agrees": len(table) - len(wrong), "table": table}
+               "this verifier agrees": len(table) - len(wrong), "published paths with a backslash": sum("\\" in n for n in names),
+               "table": table}
     Path("results").mkdir(exist_ok=True)
     Path("results/verifier.json").write_text(json.dumps({"schema": "corridor-verifier/v1", "data_origin": "simulation",
                                                          "published_sha256": SHA256, "results": results}, indent=2) + "\n")
-    print(json.dumps(results, indent=1))
     print("\nexpected verifier:", json.dumps(results))
     same = not a.expect or json.loads(a.expect.read_text(encoding="utf-8"))["verifier"] == results
     print("wrong verdicts:", wrong or "none", "" if same else "\nthe results differ from the published ones")

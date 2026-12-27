@@ -114,12 +114,14 @@ def envelope(all_signals):
         for condition, data in all_signals.items():
             r = {"runs": 0, "narrower than 0.5 Hz for 5 s": 0, "back to 90% of the full width": 0, "never below 0.2 Hz": 0}
             low, narrow, centres, outside, total, below = 9.0, 0.0, [], 0, 0, 0
-            for xs in data.values():
+            by_grid = dict.fromkeys(GRIDS, 0)
+            for (grid, _), xs in data.items():
                 rows, _ = run(xs, p)
                 after = rows[1000:]
                 stay = longest(w < WCRIT for _, w, _, _ in after)
                 r["runs"] += 1
                 r["narrower than 0.5 Hz for 5 s"] += stay >= T_DEGRADE
+                by_grid[grid] += stay >= T_DEGRADE
                 r["back to 90% of the full width"] += after[-1][1] >= 0.9 * p["wmax"]
                 r["never below 0.2 Hz"] += all(w >= p["wmin"] - 1e-9 for _, w, _, _ in rows)
                 low, narrow = min(low, min(w for _, w, _, _ in after)), max(narrow, stay)
@@ -127,7 +129,7 @@ def envelope(all_signals):
                 outside += sum(abs(x - c) > w / 2 for x, w, c, _ in after)
                 below += sum(w < 1.95 - 0.47 * e - 0.05 for _, w, _, e in after)
                 total += len(after)
-            r.update({"smallest width, Hz": round(low, 3), "longest time below 0.5 Hz, s": round(narrow, 1),
+            r.update({"narrower than 0.5 Hz for 5 s, by grid": by_grid, "smallest width, Hz": round(low, 3), "longest time below 0.5 Hz, s": round(narrow, 1),
                       "centre, mean Hz": round(sum(centres) / len(centres), 3),
                       "samples outside the corridor, %": round(100 * outside / total, 2),
                       "samples under the published envelope, %": round(100 * below / total, 1)})
@@ -279,7 +281,6 @@ def main():
     Path("results").mkdir(exist_ok=True)
     Path("results/corridor.json").write_text(json.dumps({"schema": "corridor/v1", "data_origin": "simulation",
                                                          "results": results}, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(results, indent=1))
     print("known answers:", "right" if good else "WRONG")
     print("\nexpected corridor:", json.dumps(results))
     if a.expect:
