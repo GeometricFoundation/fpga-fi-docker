@@ -17,7 +17,7 @@ Three random workloads (seeds 42 to 44), 200,000 sampled faults for each workloa
 
 The 95% sampling intervals are at most 0.1 percentage points either side. They do not cover the choice of workload.
 
-The refresh firmware is the same program, but when idle it keeps rewriting the priority, enable and threshold registers with their correct values. Where the lost interrupts and hangs come from, all seeds together:
+The refresh firmware is the same program, but when idle it keeps rewriting the enable and threshold registers, and the priorities of the sources in use, with their correct values. Where the lost interrupts and hangs come from, all seeds together:
 
 | Registers | Flip-flops | Faults | Lost or hang, baseline | Lost or hang, refresh |
 |---|---|---|---|---|
