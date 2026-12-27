@@ -3,23 +3,19 @@
 // own inputs, results and stage counter, and the twin uses other algorithms and
 // keeps its data inverted. Both report every value they produce to the system
 // outside, the twin inverted and through ports of its own. The system compares
-// them; only if they agree do results leave and is the memory backed up.
+// them; only if they agree do results leave and is the memory backed up. The
+// first stage stores the inputs and sends back what the memory then holds.
 #include <stdint.h>
 
 #define FIRST ((volatile uint32_t *)0x20000100)  // 0 to 63 are outputs, from STATE on only compared
 #define TWIN ((volatile uint32_t *)0x20000800)
 #define STATE 64
+#define INPUT ((const volatile uint32_t *)0x20001000)  // each path has its own; the twin's are inverted
+#define TWIN_INPUT ((const volatile uint32_t *)0x20001400)
 #define FIRST_STAGE (*(volatile uint32_t *)0x20000010)  // end of a stage
 #define TWIN_STAGE (*(volatile uint32_t *)0x20000014)
 #define ALONE __attribute__((noinline, noclone)) static
 
-// Both generate the same input numbers, the twin without the multiplier.
-static uint32_t next(uint32_t *x) { return *x = *x * 1664525u + 1013904223u; }
-static uint32_t twin_next(uint32_t *x) {
-  uint32_t v = *x, s = v;
-  for (uint32_t m = 1664525u >> 1; m; m >>= 1) { v += v; if (m & 1) s += v; }
-  return *x = s - ~1013904223u - 1;
-}
 static volatile uint32_t done, twin_done;  // stages completed; the twin counts down from ~0
 
 #if defined(CRC)
@@ -28,8 +24,8 @@ static volatile uint32_t buf[16], crc;
 ALONE void first(void) {
   uint32_t step = done;
   if (step == 0) {
-    uint32_t x = 1;
-    for (int i = 0; i < 16; i++) { uint32_t v = next(&x); buf[i] = v; FIRST[STATE + i] = v; }
+    for (int i = 0; i < 16; i++) buf[i] = INPUT[i];
+    for (int i = 0; i < 16; i++) FIRST[STATE + i] = buf[i];
     crc = 0xffffffffu;
   } else {  // bit by bit
     uint32_t c = crc;
@@ -51,8 +47,8 @@ static const uint32_t table[16] = {
 ALONE void twin(void) {
   uint32_t left = ~twin_done;  // 0xffffffff at first, one less after each stage
   if (left == 0xffffffffu) {
-    uint32_t x = 1;
-    for (int i = 0; i < 16; i++) { uint32_t v = ~twin_next(&x); twin_buf[i] = v; TWIN[STATE + i] = v; }
+    for (int i = 16; i--;) twin_buf[i] = TWIN_INPUT[i];
+    for (int i = 16; i--;) TWIN[STATE + i] = twin_buf[i];
     twin_crc = 0;
   } else {  // four bits at a time, from a table
     uint32_t d = ~twin_crc, at = 4 * (0xfffffffeu - left);
@@ -73,12 +69,10 @@ static volatile uint32_t a[N][N], b[N][N];
 ALONE void first(void) {
   uint32_t step = done;
   if (step == 0) {
-    uint32_t x = 2;
-    for (int i = 0; i < N; i++)
-      for (int j = 0; j < N; j++) {
-        uint32_t v = next(&x) >> 16; a[i][j] = v; FIRST[STATE + i * N + j] = v;
-        v = next(&x) >> 16; b[i][j] = v; FIRST[STATE + N * N + i * N + j] = v;
-      }
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) a[i][j] = INPUT[i * N + j];
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) b[i][j] = INPUT[N * N + i * N + j];
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) FIRST[STATE + i * N + j] = a[i][j];
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) FIRST[STATE + N * N + i * N + j] = b[i][j];
   } else {
     for (int j = 0; j < N; j++) {
       uint32_t s = 0;
@@ -93,11 +87,8 @@ static volatile uint32_t twin_a[N * N], twin_b[N * N];
 ALONE void twin(void) {
   uint32_t left = ~twin_done;
   if (left == 0xffffffffu) {
-    uint32_t x = 2;
-    for (int i = 0; i < N * N; i++) {
-      uint32_t v = ~(twin_next(&x) >> 16); twin_a[i] = v; TWIN[STATE + i] = v;
-      v = ~(twin_next(&x) >> 16); twin_b[i] = v; TWIN[STATE + N * N + i] = v;
-    }
+    for (int i = N * N; i--;) { twin_a[i] = TWIN_INPUT[i]; twin_b[i] = TWIN_INPUT[N * N + i]; }
+    for (int i = N * N; i--;) { TWIN[STATE + i] = twin_a[i]; TWIN[STATE + N * N + i] = twin_b[i]; }
   } else {  // backwards, one byte of the factor at a time
     uint32_t row = N * (0xfffffffeu - left);
     for (int j = N; j--;) {
@@ -119,8 +110,8 @@ static volatile uint32_t in[N], v[N];
 ALONE void first(void) {
   uint32_t step = done;
   if (step == 0) {
-    uint32_t x = 3;
-    for (int i = 0; i < N; i++) { uint32_t e = next(&x) % 1000003u; in[i] = e; FIRST[STATE + i] = e; }
+    for (int i = 0; i < N; i++) in[i] = INPUT[i];
+    for (int i = 0; i < N; i++) FIRST[STATE + i] = in[i];
   } else if (step == 1) {  // insertion
     for (int i = 0; i < N; i++) {
       uint32_t e = in[i];
@@ -139,12 +130,8 @@ static volatile uint32_t twin_in[N], twin_v[N];
 ALONE void twin(void) {
   uint32_t left = ~twin_done;
   if (left == 0xffffffffu) {
-    uint32_t x = 3;
-    for (int i = 0; i < N; i++) {
-      uint32_t r = twin_next(&x);
-      for (uint32_t m = 1000003u << 12; m >= 1000003u; m >>= 1) if (r >= m) r -= m;
-      twin_in[i] = ~r; TWIN[STATE + i] = ~r;
-    }
+    for (int i = N; i--;) twin_in[i] = TWIN_INPUT[i];
+    for (int i = N; i--;) TWIN[STATE + i] = twin_in[i];
   } else if (left == 0xfffffffeu) {  // the place of each number is the count of those before it
     for (int i = 0; i < N; i++) {
       uint32_t e = twin_in[i], place = 0;
