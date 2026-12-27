@@ -1,16 +1,50 @@
 # fpga-fi-docker
 
-Dockerized environment for the FPGA fault injection simulator.
+Simulated fault injection on a RISC-V PLIC-style interrupt controller.
 
-> **Status: simulation prototype. All published results are simulated data.**
-> Detection rates are preset parameters of the simulator, not measurements on FPGA hardware. The figures must not be used as safety evidence, and no ISO 26262, DO-254 or IEC 61508 compliance is claimed.
+> **All results are simulated data.** No FPGA is used. The figures are not safety evidence, and no ISO 26262, DO-254 or IEC 61508 compliance is claimed.
 
-`scripts/run_campaign.py` does not drive an FPGA: it draws random outcomes around a preset detection rate for each fault model (SEU 99.72%, bit-flip 98.94%, timing 97.31%) and reports fixed synthesis values. "PASS" in the reports therefore refers to a simulated campaign.
+Every outcome is computed: the simulator flips bits in a bit-accurate model and compares it with a fault-free run. Versions before 3.0 drew results around preset detection rates; those figures should no longer be used.
 
-## Usage
+## Quick start
+
+Python 3.10 or later. Only signing needs a package.
 
 ```bash
-make smoke-test    # simulated test with 100 faults
-make quick-demo    # simulated campaign with 1,000 faults
-make dashboard     # local dashboard on port 8080
+python3 -m fi_sim matrix                       # all campaigns, exhaustive
+python3 -m fi_sim run --protection parity      # one campaign
+python3 -m fi_sim receipt results/result.json  # write its receipt
+python3 -m fi_sim verify results/result.json --receipt results/receipt.json
+python3 -m fi_sim sample-size 1000000 --margin 0.01
 ```
+
+Other targets: `make test`, `make cosim` (needs Icarus Verilog), `make synth` (needs Yosys). `make docker` runs tests, co-simulation and campaigns in a container.
+
+To sign receipts, create a key with `python3 -m fi_sim keygen ~/fi-key`, pass `--key` to `receipt` and `--pub` to `verify`. Keep the private key out of the repository.
+
+## Results
+
+Exhaustive campaigns, seed 42, 256 cycles. Cell counts come from Yosys synthesis for iCE40, without place and route, and include the fault injection port.
+
+| Protection | Flip-flops | LUT4 | Silent failures, 1 bit | Silent failures, 2 adjacent bits |
+|---|---|---|---|---|
+| None | 51 | 182 | 48.70% | 57.18% |
+| Parity per register | 63 | 261 | 0% | 32.49% |
+| TMR registers, single voter | 153 | 449 | 0% | 0% |
+| Lockstep, output comparison | 102 | 318 | 0% | 0% |
+
+Zero means that none of the faults in this campaign caused a silent failure, not that none can.
+
+## How it is checked
+
+- `fi_sim/model.py` and `rtl/plic_ft.v` describe the same controller. CI runs 2,000 sampled faults for each of the 8 campaigns on both and requires identical outcomes.
+- Tests cover priority, threshold and claim/complete rules, statistics, determinism, tampered results and signatures.
+
+## Limits
+
+- Only register faults are modelled. Configuration memory, combinational logic, clocks, the voter and the alarm logic are assumed fault-free.
+- The controller was written for this project and has a simplified register interface: it is not a compliant PLIC.
+- One synthetic workload. Claims and completions follow the fault-free run and do not react to a fault.
+- Parity only raises an alarm; it corrects nothing.
+
+Outcome definitions and receipt format: [specification](https://github.com/GeometricFoundation/fpga-fi-dashboard/blob/main/Specification.md). Results page: [dashboard](https://geometricfoundation.github.io/fpga-fi-dashboard/).
