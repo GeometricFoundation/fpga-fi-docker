@@ -1,0 +1,8 @@
+{
+  "42 baseline": {"hang": 2, "latent": 151600, "latent+alarm": 1159, "lost": 5051, "masked": 30970, "masked+alarm": 202, "reordered": 1150, "spurious": 9866},
+  "42 refresh": {"hang": 5, "latent": 124566, "latent+alarm": 1159, "lost": 1868, "masked": 59863, "masked+alarm": 208, "reordered": 2470, "spurious": 9861},
+  "43 baseline": {"hang": 6, "latent": 150729, "latent+alarm": 1181, "lost": 5625, "masked": 30722, "masked+alarm": 207, "reordered": 1433, "spurious": 10097},
+  "43 refresh": {"hang": 12, "latent": 124803, "latent+alarm": 1181, "lost": 2067, "masked": 58676, "masked+alarm": 212, "reordered": 2943, "spurious": 10106},
+  "44 baseline": {"hang": 5, "latent": 150672, "latent+alarm": 1170, "lost": 5618, "masked": 30339, "masked+alarm": 228, "reordered": 1849, "spurious": 10119},
+  "44 refresh": {"hang": 7, "latent": 124676, "latent+alarm": 1170, "lost": 2246, "masked": 59139, "masked+alarm": 229, "reordered": 2429, "spurious": 10104}
+}
