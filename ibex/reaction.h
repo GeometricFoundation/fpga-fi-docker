@@ -3,22 +3,36 @@
 // Stores reach the memory and the outside world only if no alert comes within
 // "hold" cycles; until then only the processor itself sees them. An alert drops
 // the waiting stores and resets the processor, which starts again with the
-// memory as it is or, with "cold", with the memory reloaded.
+// memory as it is (cold 0), with the memory reloaded (1), or with the memory as
+// it is the first time and reloaded after that (2).
+//
+// Faults can also hit the memory: "register" is then ram:WORD:MASK, the wrong
+// bits of a stored word in hexadecimal, and "bit" is not used. Code 0 is a memory
+// without check bits; with 1 every word is stored with its 7 check bits (32 to
+// 38), which Ibex checks; with 2 the memory also corrects single errors.
 static const uint32_t PORT = 0x20000100, PORTS = 64;  // numbered outputs of the programs with checkpoints
 static const int RESET = 4, MAX_RESTARTS = 3, EVERY = 64;
-struct Reaction { bool react; int hold; bool cold; };
-struct Waiting { int cycle; uint32_t address, value, be, old; };
+struct Reaction { bool react; int hold, cold, code; };
+struct Waiting { int cycle; uint32_t address, value, be, old; uint64_t old_bad; };
+
+static uint64_t covers(uint32_t be) {  // stored bits that a store writes anew
+  uint64_t m = be == 15 ? 0x7full << 32 : 0;
+  for (int b = 0; b < 4; b++) if (be >> b & 1) m |= 0xffull << 8 * b;
+  return m;
+}
 
 struct Unit {  // one processor with its memory
   int irv = 0, ierr = 0, drv = 0, derr = 0; uint32_t ird = 0, drd = 0;  // memory answers for the next cycle
+  uint64_t iflip = 0, dflip = 0;                    // wrong bits in them
   int reset = 0, restarts = 0, finish = -1;
   bool escaped = false;  // a wrong value reached the outside world
+  std::map<uint32_t, uint64_t> bad;                 // wrong bits in the memory; ram holds what should be there
   std::vector<uint32_t> ram, port = std::vector<uint32_t>(PORTS); uint64_t written = 0;
   std::vector<Waiting> waiting;
   uint64_t trace = FNV0;
-  void quiet() { irv = ierr = drv = derr = 0; ird = drd = 0; }
+  void quiet() { irv = ierr = drv = derr = 0; ird = drd = 0; iflip = dflip = 0; }
   bool same(const Unit &o) const {
-    return irv == o.irv && ierr == o.ierr && drv == o.drv && derr == o.derr && ird == o.ird && drd == o.drd &&
+    return irv == o.irv && ierr == o.ierr && drv == o.drv && derr == o.derr && ird == o.ird && drd == o.drd && !iflip && !dflip &&
            !restarts && !reset && !escaped && finish == o.finish && waiting.empty() && o.waiting.empty() &&
            written == o.written && port == o.port && ram == o.ram;
   }
@@ -27,6 +41,7 @@ struct Unit {  // one processor with its memory
 struct Plant {
   Sim sim; Reaction how; const std::vector<uint32_t> &image;
   std::vector<Unit> unit; int cycle = 0;
+  std::map<uint32_t, int> read;  // last cycle in which the fault-free run reads or fetches each word
   const Unit *gold = nullptr;  // end of the fault-free run
   Plant(Reaction h, const std::vector<uint32_t> &i) : how(h), image(i) {}
 
@@ -43,6 +58,27 @@ struct Plant {
     if (gold && (w.be != 15 || !(gold->written >> i & 1) || gold->port[i] != w.value)) u.escaped = true;
     u.port[i] = w.value; u.written |= 1ull << i;
   }
+  void fetch(const Unit &u, uint32_t i, uint32_t &value, uint64_t &flip) {
+    if (!gold) read[i] = cycle;
+    auto b = u.bad.find(i);
+    uint64_t wrong = b == u.bad.end() ? 0 : b->second;
+    value = how.code ? u.ram[i] : u.ram[i] ^ (uint32_t)wrong;
+    flip = how.code ? wrong : 0;
+  }
+  void set_bad(Unit &u, uint32_t i, uint64_t v) { if (v) u.bad[i] = v; else u.bad.erase(i); }
+  bool upset(Unit &u, const std::string &reg) {  // a fault in the memory
+    unsigned i; unsigned long long m;
+    if (sscanf(reg.c_str(), "ram:%u:%llx", &i, &m) != 2 || i >= WORDS || !m || m >> (how.code ? 39 : 32)) return false;
+    for (auto &w : u.waiting)  // stores that are still on their way will overwrite it
+      if (w.address >= BASE && (w.address - BASE) / 4 == i) { w.old_bad ^= m; m &= ~covers(w.be); }
+    auto b = u.bad.find(i);
+    set_bad(u, i, (b == u.bad.end() ? 0 : b->second) ^ m);
+    return true;
+  }
+  bool harmless(const Unit &u) const {  // no wrong bit will be read, as long as the run stays fault-free
+    for (auto &b : u.bad) { auto r = read.find(b.first); if (r != read.end() && r->second >= cycle) return false; }
+    return true;
+  }
   uint32_t get(int first, int n, size_t l) const {
     uint32_t v = 0;
     for (int i = 0; i < n; i++) v |= (uint32_t)(sim.out[first + i] >> l & 1) << i;
@@ -52,31 +88,34 @@ struct Plant {
     if (get(O_IREQ, 1, l)) {
       uint32_t i = (get(O_IADDR, 32, l) - BASE) / 4;
       u.irv = 1;
-      if (i < WORDS) u.ird = u.ram[i]; else u.ierr = 1;
+      if (i < WORDS) fetch(u, i, u.ird, u.iflip); else u.ierr = 1;
     }
     if (!get(O_DREQ, 1, l)) return;
     uint32_t a = get(O_DADDR, 32, l), i = (a - BASE) / 4;
     u.drv = 1;
     if (!get(O_WE, 1, l)) {
-      if (i < WORDS) u.drd = u.ram[i]; else u.derr = 1;
+      if (i < WORDS) fetch(u, i, u.drd, u.dflip); else u.derr = 1;
       return;
     }
     uint32_t d = get(O_WDATA, 32, l), be = get(O_BE, 4, l), mask = 0;
     for (int b = 0; b < 4; b++) if (be >> b & 1) mask |= 0xffu << 8 * b;
     if (i < WORDS) {
-      u.waiting.push_back({cycle, a, d, be, u.ram[i]});
+      auto b = u.bad.find(i);
+      uint64_t wrong = b == u.bad.end() ? 0 : b->second;
+      u.waiting.push_back({cycle, a, d, be, u.ram[i], wrong});
+      if (wrong) set_bad(u, i, wrong & ~covers(be));
       u.ram[i] = (u.ram[i] & ~mask) | (d & mask);
     } else if (a == FINISHED || a == EXCEPTION || (a - PORT) / 4 < PORTS) {
-      u.waiting.push_back({cycle, a, d, be, 0});
+      u.waiting.push_back({cycle, a, d, be, 0, 0});
     } else u.derr = 1;
   }
   void restart(Unit &u) {
     for (size_t i = u.waiting.size(); i--;) {
       uint32_t w = (u.waiting[i].address - BASE) / 4;
-      if (w < WORDS) u.ram[w] = u.waiting[i].old;
+      if (w < WORDS) { u.ram[w] = u.waiting[i].old; set_bad(u, w, u.waiting[i].old_bad); }
     }
     u.waiting.clear();
-    if (how.cold) u.ram = image;
+    if (how.cold == 1 || (how.cold == 2 && u.restarts)) { u.ram = image; u.bad.clear(); }
     u.restarts++; u.reset = RESET;
   }
   void step() {
@@ -91,7 +130,10 @@ struct Plant {
       if (u.derr) sim.in[I_DERR] |= m;
       for (uint32_t v = u.ird; v; v &= v - 1) sim.in[I_IRD + __builtin_ctz(v)] |= m;
       for (uint32_t v = u.drd; v; v &= v - 1) sim.in[I_DRD + __builtin_ctz(v)] |= m;
+      for (uint64_t v = u.iflip; v; v &= v - 1) sim.in[I_IFLIP + __builtin_ctzll(v)] |= m;
+      for (uint64_t v = u.dflip; v; v &= v - 1) sim.in[I_DFLIP + __builtin_ctzll(v)] |= m;
     }
+    if (how.code == 2) sim.in[I_CORRECT] = ~(W)0;
     sim.eval(run & 1);
     for (size_t l = 0; l < unit.size(); l++) {
       Unit &u = unit[l];
@@ -110,7 +152,8 @@ struct Plant {
   }
 };
 
-static int resume(const std::vector<uint32_t> &image, Reaction how, bool golden, bool full) {
+static int resume(const std::vector<uint32_t> &image, Reaction how, const std::string &mode) {
+  const bool full = mode == "full";
   Plant y(how, image);
   std::vector<Sim::State> states; std::vector<Unit> units;  // of the fault-free run, every EVERY cycles
   y.boot();
@@ -120,7 +163,11 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, bool golden,
     if (y.cycle > 100000 || y.unit[0].restarts) { fprintf(stderr, "the fault-free program does not finish\n"); return 1; }
   }
   const Unit gold = y.unit[0];
-  if (golden) {
+  if (mode == "words") {
+    for (auto &w : y.read) printf("%u %d\n", w.first, w.second);
+    return 0;
+  }
+  if (mode == "golden") {
     printf("cycles %d trace %016llx\n", gold.finish, (unsigned long long)gold.trace);
     for (uint32_t i = 0; i < PORTS; i++) if (gold.written >> i & 1) printf("%u\n", gold.port[i]);
     return 0;
@@ -146,7 +193,8 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, bool golden,
       for (int l = 0; l < n; l++)
         if (!flipped[l] && x[l].cycle == y.cycle - 1) {
           flipped[l] = flips = true;
-          if (!y.sim.flip(x[l].reg, x[l].bit, l)) { end[l] = "unknown"; open--; }
+          bool memory = !x[l].reg.compare(0, 4, "ram:");
+          if (!(memory ? y.upset(y.unit[l], x[l].reg) : y.sim.flip(x[l].reg, x[l].bit, l))) { end[l] = "unknown"; open--; }
         }
       if (flips) y.sim.settle();
       size_t k = y.cycle / EVERY;
@@ -157,7 +205,7 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, bool golden,
         const Unit &u = y.unit[l];
         if (!flipped[l] || !end[l].empty()) continue;
         if (u.finish >= 0) end[l] = "done";
-        else if (!(other >> l & 1) && u.same(units[k])) end[l] = "same";
+        else if (!(other >> l & 1) && u.same(units[k]) && y.harmless(u)) end[l] = "same";
         else if (u.restarts > MAX_RESTARTS) end[l] = "gave-up";
         else if (y.cycle > (gold.finish + RESET) * (1 + u.restarts) + TIMEOUT) end[l] = "hang";
         else continue;

@@ -20,9 +20,9 @@ import run as base  # noqa: E402
 from run import CORE, DRIVER, FAILURES, SHADOW, driver, golden, group, ibex, outcome, registers, share  # noqa: E402
 
 TWIN = SHADOW + "u_shadow_core."
-# name: (react to alerts, cycles a store is held, reload the memory)
-POLICIES = {"alerts ignored": (0, 0, 0), "restart, hold 0": (1, 0, 0), "restart, hold 1": (1, 1, 0),
-            "restart, hold 2": (1, 2, 0), "restart from scratch, hold 2": (1, 2, 1)}
+# name: (react to alerts, cycles a store is held, reload the memory, code of the memory), see reaction.h
+POLICIES = {"alerts ignored": (0, 0, 0, 0), "restart, hold 0": (1, 0, 0, 0), "restart, hold 1": (1, 1, 0, 0),
+            "restart, hold 2": (1, 2, 0, 0), "restart from scratch, hold 2": (1, 2, 1, 0)}
 
 
 def spread(faults, line, *args, exe=DRIVER):
@@ -117,14 +117,15 @@ def double(a):
 
 # ------------------------------------------------------------------- recovery
 def resume(program, policy, faults, full=False, exe=DRIVER):
-    """[end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
+    """policy: a name in POLICIES or its four numbers. Returns, for each fault,
+    [end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
     out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", f"{program}-resume",
-                 *map(str, POLICIES[policy]), *(["full"] if full else []), exe=exe)
+                 *map(str, POLICIES.get(policy, policy)), "full" if full else "fast", exe=exe)
     return [[k, *map(int, v[:4]), v[4]] if v else [k] for k, *v in out]
 
 
 def resume_golden(program, policy, exe=DRIVER):
-    head, *values = driver("resume", f"{program}-resume", *map(str, POLICIES[policy]), "golden", exe=exe)
+    head, *values = driver("resume", f"{program}-resume", *map(str, POLICIES.get(policy, policy)), "golden", exe=exe)
     words = head.split()
     return dict(zip(words[::2], words[1::2])), [int(v) for v in values]
 
@@ -167,7 +168,7 @@ def recover(a):
 def finish(a, doc, summary):
     doc = {**doc, "data_origin": "simulation", "seed": a.seed, "ibex_commit": ibex.PINS["commit"],
            "harness_sha256": {n: base.sha256((HERE / n).read_bytes().replace(b"\r\n", b"\n"))
-                              for n in ("driver.cpp", "reaction.h", "harness.sv", "run.py", "reaction.py", "compile.py",
+                              for n in ("driver.cpp", "reaction.h", "harness.sv", "run.py", "reaction.py", "memory.py", "compile.py",
                                         "programs/main.c", "programs/resume.c")}}
     out = Path("results") / f"ibex-{a.cmd}.json"
     out.parent.mkdir(parents=True, exist_ok=True)

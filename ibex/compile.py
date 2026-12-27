@@ -62,7 +62,8 @@ def programs():
 FF = {"$_DFF_P_": None, "$_DFF_PN0_": 0, "$_DFF_PN1_": 1}  # type: reset value
 # Same order as the enums in driver.cpp
 INPUTS = [("instr_rvalid_i", 1), ("instr_err_i", 1), ("instr_rdata_i", 32),
-          ("data_rvalid_i", 1), ("data_err_i", 1), ("data_rdata_i", 32)]
+          ("data_rvalid_i", 1), ("data_err_i", 1), ("data_rdata_i", 32),
+          ("instr_flip_i", 39), ("data_flip_i", 39), ("correct_i", 1)]
 OUTPUTS = [("instr_req_o", 1), ("data_req_o", 1), ("data_we_o", 1), ("alert_minor_o", 1), ("alert_internal_o", 1),
            ("alert_bus_o", 1), ("data_be_o", 4), ("instr_addr_o", 32), ("data_addr_o", 32), ("data_wdata_o", 32)]
 

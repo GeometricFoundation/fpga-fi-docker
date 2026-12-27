@@ -8,7 +8,7 @@
 //   driver golden PROGRAM.bin            fault-free run and its results
 //   driver run    PROGRAM.bin [full] < "cycle register bit" lines
 //   driver multi  PROGRAM.bin [full] < "n cycle register bit cycle register bit ..." lines, cycles in order
-//   driver resume PROGRAM.bin REACT HOLD COLD golden|full|fast < "cycle register bit" lines
+//   driver resume PROGRAM.bin REACT HOLD COLD CODE golden|words|full|fast < "cycle register bit" lines
 //
 // "resume" adds a system that reacts to alerts, see reaction.h. In all others alerts are recorded but never acted on, so each run also shows what the
 // fault would have done to a processor without lockstep.
@@ -26,7 +26,8 @@
 #include <vector>
 
 typedef uint64_t W;  // one signal bit in up to 64 parallel runs ("lanes")
-enum { I_IRV, I_IERR, I_IRD, I_DRV = I_IRD + 32, I_DERR, I_DRD, N_IN = I_DRD + 32 };
+enum { I_IRV, I_IERR, I_IRD, I_DRV = I_IRD + 32, I_DERR, I_DRD, I_IFLIP = I_DRD + 32,
+       I_DFLIP = I_IFLIP + 39, I_CORRECT = I_DFLIP + 39, N_IN };
 enum { O_IREQ, O_DREQ, O_WE, O_MINOR, O_INTERNAL, O_BUS, O_BE, O_IADDR = O_BE + 4, O_DADDR = O_IADDR + 32,
        O_WDATA = O_DADDR + 32, N_OUT = O_WDATA + 32 };
 
@@ -41,6 +42,7 @@ struct Sim {
   VerilatedContext ctx;
   std::unique_ptr<Vibex_harness> top;
   static uint32_t word(const W *b) { uint32_t v = 0; for (int i = 0; i < 32; i++) v |= (uint32_t)(b[i] & 1) << i; return v; }
+  static uint64_t wide(const W *b) { uint64_t v = 0; for (int i = 0; i < 39; i++) v |= (b[i] & 1) << i; return v; }
   static void bits(W *b, int n, uint32_t v) { for (int i = 0; i < n; i++) b[i] = v >> i & 1; }
   void restart() {
     if (top) top->final();
@@ -51,6 +53,7 @@ struct Sim {
     top->rst_ni = rst;
     top->instr_rvalid_i = in[I_IRV] & 1; top->instr_err_i = in[I_IERR] & 1; top->instr_rdata_i = word(in + I_IRD);
     top->data_rvalid_i = in[I_DRV] & 1; top->data_err_i = in[I_DERR] & 1; top->data_rdata_i = word(in + I_DRD);
+    top->instr_flip_i = wide(in + I_IFLIP); top->data_flip_i = wide(in + I_DFLIP); top->correct_i = in[I_CORRECT] & 1;
     top->clk_i = 0; top->eval();
     out[O_IREQ] = top->instr_req_o; out[O_DREQ] = top->data_req_o; out[O_WE] = top->data_we_o;
     out[O_MINOR] = top->alert_minor_o; out[O_INTERNAL] = top->alert_internal_o; out[O_BUS] = top->alert_bus_o;
@@ -250,9 +253,8 @@ int main(int argc, char **argv) {
   fclose(f);
 
   if (cmd == "resume") {
-    if (argc < 6) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
-    std::string last = argc > 6 ? argv[6] : "";
-    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]) != 0}, last == "golden", last == "full");
+    if (argc < 8) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
+    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]), atoi(argv[6])}, argv[7]);
   }
 
   // Fault-free run. states[c] and hosts[c] hold the situation after cycle c.
