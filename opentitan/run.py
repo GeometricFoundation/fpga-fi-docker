@@ -1,8 +1,8 @@
 """Fault injection campaigns on the OpenTitan RV_PLIC (simulated data).
 
-  python3 opentitan/run.py campaign [--faults 200000]   both firmware versions
+  python3 opentitan/run.py campaign [--faults 200000]   both firmware versions, 3 workloads
   python3 opentitan/run.py check                       checks with known answers
-  python3 opentitan/run.py crosscheck [--faults 300]   gate netlist against Verilator
+  python3 opentitan/run.py crosscheck [--faults 2000]  gate netlist against Verilator
 """
 import argparse
 import json
@@ -80,35 +80,41 @@ def sample(bits, info, n, seed):
     return [(start + i // len(bits), *bits[i % len(bits)]) for i in picks], space
 
 
+def rate(c, kinds, space):
+    """Share of faults with one of these outcomes and no alarm, with its 95% interval."""
+    n, k = sum(c.values()), sum(c[(kind, False)] for kind in kinds)
+    lo, hi = wilson(k, n, 0.95, space)
+    return {"count": k, "rate": round(k / n, 6), "interval": [round(lo, 6), round(hi, 6)]}
+
+
+def outcomes(c):
+    return {f"{k}{'+alarm' if alarm else ''}": v for (k, alarm), v in sorted(c.items())}
+
+
+def one_campaign(bits, refresh, seed, n):
+    info, events = golden(refresh, seed)
+    faults, space = sample(bits, info, n, seed)
+    table = {g: Counter() for g, _ in GROUPS}
+    for (_, reg, _), o in zip(faults, inject(refresh, seed, faults)):
+        table.setdefault(group(reg), Counter())[(o[3], o[4] == "1")] += 1
+    total = sum(table.values(), Counter())
+    size = Counter(group(reg) for reg, _ in bits)
+    return {
+        "seed": seed, "firmware": "refresh" if refresh else "baseline", "requests": len(events),
+        "fault_space": space, "injected": len(faults), "fault_free_trace": info["trace"],
+        "outcomes": outcomes(total),
+        "silent_lost": rate(total, ("lost", "hang"), space),
+        "silent_spurious": rate(total, ("spurious",), space),
+        "failures_with_alarm": sum(total[(k, True)] for k in FAILURES),
+        "groups": {g: {"flip_flops": size[g], "injected": sum(c.values()), "outcomes": outcomes(c)}
+                   for g, c in table.items()},
+    }
+
+
 def campaign(a):
     bits = registers(a.seed)
-    results = []
-    for refresh in (0, 1):
-        info, events = golden(refresh, a.seed)
-        faults, space = sample(bits, info, a.faults, a.seed)
-        out = inject(refresh, a.seed, faults)
-        table = {}
-        for (_, reg, _), o in zip(faults, out):
-            table.setdefault(group(reg), Counter())[(o[3], o[4] == "1")] += 1
-        total = sum(table.values(), Counter())
-
-        def row(c):
-            n = sum(c.values())
-            silent = sum(c[(k, False)] for k in FAILURES)
-            return {"injected": n, "silent_failures": silent,
-                    "detected_failures": sum(c[(k, True)] for k in FAILURES),
-                    "outcomes": {f"{k}{'+alarm' if al else ''}": v for (k, al), v in sorted(c.items())}}
-        r = row(total)
-        lo, hi = wilson(r["silent_failures"], r["injected"], 0.95, space)
-        size = Counter(group(reg) for reg, _ in bits)
-        results.append({
-            "firmware": "refresh" if refresh else "baseline",
-            "fault_space": space, "events": len(events), "fault_free_trace": info["trace"], **r,
-            "silent_failure_rate": round(r["silent_failures"] / r["injected"], 6),
-            "silent_failure_interval": [round(lo, 6), round(hi, 6)],
-            "groups": {g: {"flip_flops": size[g], **row(table[g])} for g, _ in GROUPS if g in table}
-                      | ({"other": {"flip_flops": size["other"], **row(table["other"])}} if "other" in table else {}),
-        })
+    results = [one_campaign(bits, refresh, seed, a.faults)
+               for seed in range(a.seed, a.seed + a.workloads) for refresh in (0, 1)]
     doc = {
         "schema": "fpga-fi-opentitan/v1", "data_origin": "simulation",
         "design": {"name": "OpenTitan RV_PLIC, Earl Grey configuration", "repository": build.PINS["repository"],
@@ -117,16 +123,25 @@ def campaign(a):
                   "yosys": subprocess.run(["yosys", "-V"], capture_output=True, text=True).stdout.strip()},
         "harness_sha256": {n: sha256((HERE / n).read_bytes().replace(b"\r\n", b"\n"))
                            for n in ("driver.cpp", "harness.sv", "run.py", "build.py")},
-        "fault_model": "one bit flip in one flip-flop", "flip_flops": len(bits), "seed": a.seed, "results": results}
+        "fault_model": "one bit flip in one flip-flop", "flip_flops": len(bits), "results": results}
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     for r in results:
-        lo, hi = r["silent_failure_interval"]
-        print(f"\n{r['firmware']}: {r['injected']} faults, {r['silent_failures']} silent failures "
-              f"({100 * r['silent_failure_rate']:.2f}%, interval {100 * lo:.2f}-{100 * hi:.2f}%), {r['outcomes']}")
+        def pct(x):
+            return f"{100 * x['rate']:.2f}% ({100 * x['interval'][0]:.2f}-{100 * x['interval'][1]:.2f}%)"
+        print(f"\nseed {r['seed']}, {r['firmware']}: {r['injected']} faults, {r['requests']} requests; silent: "
+              f"lost {pct(r['silent_lost'])}, spurious {pct(r['silent_spurious'])}; "
+              f"failures with alarm {r['failures_with_alarm']}")
         for g, v in r["groups"].items():
-            print(f"  {g:26}{v['flip_flops']:5} FF {v['injected']:6} faults {v['silent_failures']:5} silent  {v['outcomes']}")
-
+            print(f"  {g:26}{v['flip_flops']:5} FF {v['injected']:6} faults  {v['outcomes']}")
+    summary = {f"{r['seed']} {r['firmware']}": r["outcomes"] for r in results}
+    print("\nexpected:", json.dumps(summary, sort_keys=True))
+    if a.expect:
+        if json.loads(a.expect.read_text(encoding="utf-8")) != summary:
+            print("the outcomes differ from the published ones")
+            return 1
+        print("the outcomes match the published ones")
+    return 0
 
 def check(a):
     """Compare with answers worked out without the simulator."""
@@ -138,7 +153,8 @@ def check(a):
         bad.append("the driver does not reach every flip-flop")
     names = sorted({r for r, _ in bits})
     print("groups:", dict(Counter(group(r) for r, _ in bits)))
-    print("other:", [n for n in names if group(n) == "other"][:20])
+    if any(group(n) == "other" for n in names):
+        bad.append("a register belongs to no group")
     info, events = golden(0, a.seed)
     print("fault-free run:", info)
     start = int(info["start"])
@@ -147,13 +163,17 @@ def check(a):
     def ie(src):
         return next(r for r in names if r.startswith(f"u_dut.u_reg.u_ie0_{src // 32}_e_{src}."))
     faults, expected = [], []
-    for s in sorted(used)[:12]:
-        first = min(c for c, x in events if x == s)
-        # Disabling a source before its first request must lose it; firmware refresh must repair it.
-        faults.append((start, ie(s), 0)); expected.append("lost" if first > start + 5 else None)
-    for i, (f, o, e) in enumerate(zip(faults, inject(0, a.seed, faults), expected)):
-        if e and o[3] != e:
+    for s in range(1, 222):
+        # Disabling a source must lose its requests, or do nothing visible if it has none.
+        faults.append((start, ie(s), 0))
+        expected.append(("lost",) if s in used else ("latent",))
+    print(f"enable bits flipped: {len(faults)}, of sources with requests: {len(used)}")
+    for f, o, e in zip(faults, inject(0, a.seed, faults), expected):
+        if o[3] not in e:
             bad.append(f"{f}: expected {e}, got {o[3]}")
+    for f, o in zip(faults, inject(1, a.seed, faults)):
+        if o[3] in FAILURES:
+            bad.append(f"{f}: rewriting the registers did not repair it, got {o[3]}")
     err = next(r for r in names if r.startswith("u_dut.u_reg.err_q"))
     msip = next(r for r in names if r.startswith("u_dut.u_reg.u_msip0"))
     o = inject(0, a.seed, [(start + 100, err, 0), (start + 100, msip, 0)])
@@ -186,9 +206,11 @@ def crosscheck(a):
         # Verilator does not report end states, so latent faults print as masked there.
         diff = [(f, u[3:], v[3:]) for f, u, v in zip(faults, x, y) if v[3] != "unknown"
                 and (u[3].replace("latent", "masked"), *u[4:]) != tuple(v[3:])]
-        print(f"refresh={refresh}: {len(faults)} faults, {len(diff)} disagreements, {len(unknown)} not reachable",
+        visible = sum(u[5] != info["trace"] for u in x)
+        print(f"refresh={refresh}: {len(faults)} faults, {visible} change an output, "
+              f"{len(diff)} disagreements, {len(unknown)} not reachable",
               *diff[:5], *unknown[:5], sep="\n  ")
-        failed |= bool(diff) or len(unknown) > len(faults) // 20
+        failed |= bool(diff or unknown) or not visible
     return int(failed)
 
 
@@ -197,8 +219,10 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=("campaign", "check", "crosscheck"))
     ap.add_argument("--faults", type=int)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--workloads", type=int, default=3, help="campaign: consecutive seeds, one workload each")
+    ap.add_argument("--expect", type=Path, help="campaign: fail unless the outcomes equal this file")
     ap.add_argument("--out", type=Path, default=Path("results/opentitan.json"))
     args = ap.parse_args()
     if args.faults is None:
-        args.faults = 300 if args.cmd == "crosscheck" else 200000
+        args.faults = 2000 if args.cmd == "crosscheck" else 200000
     sys.exit({"campaign": campaign, "check": check, "crosscheck": crosscheck}[args.cmd](args))
