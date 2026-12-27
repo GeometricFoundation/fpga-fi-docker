@@ -12,7 +12,24 @@ concurrency:
   group: ibex-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
+  sources:  # once for both jobs: the server refuses too many requests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4  # compile.py checks every file against its SHA-256
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
+      - name: Download the sources that are missing
+        run: |
+          for wait in 20 60 120 240 0; do
+            python3 ibex/compile.py fetch && exit 0
+            sleep $wait
+          done
+          exit 1
   lockstep:
+    needs: sources
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -20,6 +37,10 @@ jobs:
         shell: bash  # with pipefail, so a failure before "| tee" counts
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/cache@v4  # compile.py checks every file against its SHA-256
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys verilator g++ gcc-riscv64-unknown-elf
       - name: Build the programs and the gate-level simulator
@@ -37,8 +58,44 @@ jobs:
         with:
           name: ibex
           path: results/
+  reaction:
+    needs: sources
+    strategy:
+      matrix:
+        part: [check, double, recover]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUNBUFFERED: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys verilator g++ gcc-riscv64-unknown-elf
+      - name: Build the programs and the gate-level simulator
+        run: mkdir -p results && python3 ibex/compile.py
+      - name: Checks with known answers
+        if: matrix.part == 'check'
+        run: time python3 ibex/reaction.py check | tee results/reaction-check.txt
+      - name: Compare with Verilator, built from the original sources
+        if: matrix.part == 'check'
+        run: python3 ibex/compile.py verilator && time python3 ibex/reaction.py crosscheck | tee results/reaction-crosscheck.txt
+      - name: Campaign
+        if: matrix.part != 'check'
+        run: time python3 ibex/reaction.py ${{ matrix.part }} --expect ibex/expected-reaction.json
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: ibex-${{ matrix.part }}
+          path: results/
   archive:
-    needs: lockstep
+    needs: [lockstep, reaction]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
@@ -47,7 +104,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
-          name: ibex
+          pattern: ibex*
+          merge-multiple: true
           path: results
       - name: Add the results to the permanent archive
         run: bash .github/archive.sh ibex
