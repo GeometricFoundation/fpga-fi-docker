@@ -75,6 +75,8 @@ def programs():
              HERE / "programs/start.S", HERE / "programs" / source, "-o", elf)
         call("riscv64-unknown-elf-objcopy", "-O", "binary", elf, img)
         print(name, img.stat().st_size, "bytes")
+        if name.endswith("-paths") and img.stat().st_size > 3584:  # must fit in half of the memory, with 512 bytes of stack
+            raise SystemExit(f"{name} is too large")
 
 
 FF = {"$_DFF_P_": None, "$_DFF_PN0_": 0, "$_DFF_PN1_": 1}  # type: reset value

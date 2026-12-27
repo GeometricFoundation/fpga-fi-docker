@@ -4,6 +4,8 @@
   python3 ibex/memory.py check                       checks with known answers
   python3 ibex/memory.py crosscheck [--faults 40]    gate netlist against Verilator
 
+--program crc does only one of the programs.
+
 An alert restarts the processor and stores are held for two cycles, as in
 reaction.py. The restart goes on with the memory as it is, or with the backup
 made at the start of the current stage of the program. The twin path computes
@@ -12,7 +14,8 @@ paranoid system also resets the processor after every turn of a path, holds the
 results until the stage is saved and keeps two backups. Its inputs come from one
 source without a check, or from two or three sources that must agree before a
 value reaches the two paths. The last systems run each path on a processor and a
-memory of its own, and one of them has a spare memory.
+memory of its own, and one of them has a spare memory. With the torus, the shape of
+the memory confines each path (see reaction.h).
 """
 import argparse
 import random
@@ -26,17 +29,19 @@ import reaction  # noqa: E402
 from reaction import binary, resume, resume_golden, verdict  # noqa: E402
 from run import driver, expected, ibex, registers  # noqa: E402
 
-# name: (react to alerts, cycles a store is held, 0 same memory or 3 backup, code of the memory, guard), see reaction.h
-SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0), "same memory, check bits": (1, 2, 0, 1, 0),
-           "backup, no check bits": (1, 2, 3, 0, 0), "backup, check bits": (1, 2, 3, 1, 0),
-           "backup, correction": (1, 2, 3, 2, 0), "backup, check bits, watchdog": (1, 2, 3, 1, 1),
-           "backup, check bits, watchdog, twin path": (1, 2, 3, 1, 2),
-           "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2),
-           "paranoid, check bits": (1, 2, 3, 1, 3), "paranoid, no check bits": (1, 2, 3, 0, 3),
-           "paranoid, check bits, two sources": (1, 2, 3, 1, 4),
-           "paranoid, check bits, three sources": (1, 2, 3, 1, 5),
-           "two processors, two memories": (1, 2, 3, 1, 6),
-           "two processors, two memories and a spare": (1, 2, 3, 1, 7)}
+# name: (react to alerts, cycles a store is held, 0 same memory or 3 backup, code of the memory, guard, torus), see reaction.h
+SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0, 0), "same memory, check bits": (1, 2, 0, 1, 0, 0),
+           "backup, no check bits": (1, 2, 3, 0, 0, 0), "backup, check bits": (1, 2, 3, 1, 0, 0),
+           "backup, correction": (1, 2, 3, 2, 0, 0), "backup, check bits, watchdog": (1, 2, 3, 1, 1, 0),
+           "backup, check bits, watchdog, twin path": (1, 2, 3, 1, 2, 0),
+           "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2, 0),
+           "paranoid, check bits": (1, 2, 3, 1, 3, 0), "paranoid, no check bits": (1, 2, 3, 0, 3, 0),
+           "paranoid, check bits, two sources": (1, 2, 3, 1, 4, 0),
+           "paranoid, check bits, three sources": (1, 2, 3, 1, 5, 0),
+           "two processors, two memories": (1, 2, 3, 1, 6, 0),
+           "two processors, two memories and a spare": (1, 2, 3, 1, 7, 0),
+           "paranoid, no check bits, torus": (1, 2, 3, 0, 3, 1),
+           "three sources, torus": (1, 2, 3, 1, 5, 1), "two processors and a spare, torus": (1, 2, 3, 1, 7, 1)}
 BOTH, CORE = "one bit, in memory and backup", "one flip-flop of the processor"
 TWIN = "same flip-flop of both cores, one cycle apart"
 KINDS = {"one bit": ("ram", 1), "two adjacent bits of a word": ("ram", 3), BOTH: ("ram+backup", 1), CORE: None,
@@ -56,7 +61,8 @@ SOURCES = {"input: one source, one wrong bit once": (1, 0, 1, "bit", RIGHT, RIGH
            "input: all sources, same wrong value that is allowed": (7, 1, 99, "allowed", WRONG, WRONG)}
 BUFFER = "input: one bit after the check, on the way to one path"
 CELL, STUCK = "for good: one memory cell stuck", "for good: one flip-flop stuck"
-KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK]))
+ADDRESS = "one wrong address wire, for one access"
+KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK, ADDRESS]))
 
 
 def runs(kind, n):
@@ -68,16 +74,18 @@ def campaigns():
     """(kind, system) pairs worth a campaign."""
     def useful(kind, how):
         if kind in SOURCES or kind == BUFFER:
-            return how[3:] in ((1, 3), (1, 4), (1, 5))
+            return how[3:5] in ((1, 3), (1, 4), (1, 5)) and not how[5]
         if kind in (CELL, STUCK):
-            return how[3:] in ((1, 5), (1, 6), (1, 7))
-        if how[3:] in ((1, 3), (1, 4), (1, 6)):  # they differ from others only in inputs and spare
+            return how[3:5] in ((1, 5), (1, 6), (1, 7))
+        if kind == ADDRESS:
+            return how[3:5] in ((1, 0), (1, 2), (0, 3), (1, 5), (1, 7))
+        if how[3:5] in ((1, 3), (1, 4), (1, 6)):  # they differ from others only in inputs and spare
             return False
         if kind == TWIN:
             return how[2:4] == (3, 1)
         if how[4] == 1:
             return False
-        return how[2:4] == (3, 1) if kind == CORE else how[2] == 3 or kind != BOTH
+        return how[2:4] == (3, 1) or how[4] == 3 if kind == CORE else how[2] == 3 or kind != BOTH
     return [(k, s) for k in KINDS for s in SYSTEMS if useful(k, SYSTEMS[s])]
 
 
@@ -103,6 +111,8 @@ def make(program, system, kind, n, seed):
     if kind == CORE:
         bits = registers()
         return [(rng.randrange(cycles), *rng.choice(bits)) for _ in range(n)]
+    if kind == ADDRESS:
+        return [(rng.randrange(cycles), f"address:{rng.randrange(2)}:{rng.randrange(11)}", 0) for _ in range(n)]
     if kind == STUCK:
         bits, cpus = registers(), 2 if SYSTEMS[system][4] >= 6 else 1
         return [(rng.randrange(cycles), f"stuck:{rng.randrange(cpus)}:{rng.randrange(2)}:{r}", b)
@@ -127,10 +137,13 @@ def make(program, system, kind, n, seed):
             out.append((0, f"source:{who}:{word}:{mask:x}:{valid}:{times}:{int(what == 'wire')}:{int(what == 'old')}", 0))
         return out
     read, size = words(program, system)
-    memories = 2 if SYSTEMS[system][4] >= 6 else 1
+    guard, torus = SYSTEMS[system][4:]
+    memories = 2 if guard >= 6 or torus else 1
     used = sorted(set(read) | {w + 2048 * k for k in range(memories) for w in range(size)})
     if kind == CELL:
         places = [divmod(rng.choice(used), 2048) for _ in range(n)]
+        if guard < 6:  # one physical memory; with the torus, half of it for each path
+            places = [(0, w + 1024 * k) for k, w in places]
         return [(rng.randrange(cycles), f"cell:{k}:{w}:{rng.randrange(32)}:{rng.randrange(2)}", 0) for k, w in places]
     place, pattern = KINDS[kind]
     places = (39 if SYSTEMS[system][3] else 32) - pattern.bit_length() + 1
@@ -140,7 +153,7 @@ def make(program, system, kind, n, seed):
 
 def memory(a):
     results = []
-    for program in ibex.PROGRAMS:
+    for program in a.program:
         for kind, system in campaigns():
             faults = make(program, system, kind, runs(kind, a.faults), a.seed)
             out = resume(program, SYSTEMS[system], faults)
@@ -156,14 +169,14 @@ def memory(a):
             print(f"\n{program}, {kind}, {system}: {v['cycles']} cycles, words {v['words']}\n  {v['outcomes']}\n"
                   f"  restarts {v['restarts']}, extra cycles {v['extra_cycles']}", flush=True)
     summary = {p: {k: {r["system"]: r["outcomes"] for r in results if (r["program"], r["kind"]) == (p, k)}
-                   for k in KINDS} for p in ibex.PROGRAMS}
+                   for k in KINDS} for p in a.program}
     return reaction.finish(a, {"schema": "fpga-fi-ibex-memory/v1", "fault_model": "wrong bits in one stored word, "
                                "flips in the processor, wrong inputs, or a cell or flip-flop stuck for good", "results": results}, summary)
 
 
 def check(a):
     bad = []
-    for program in ibex.PROGRAMS:
+    for program in a.program:
         for system, policy in SYSTEMS.items():
             if resume_golden(program, policy)[1] != expected(program):
                 bad.append(f"{program}, {system}: wrong results without a fault")
@@ -183,6 +196,8 @@ def check(a):
                     bad.append(f"{program}, {system} {f}: {x}")
                 if kind == CELL and policy[4] == 7 and (x[2] or not x[3]):
                     bad.append(f"{program}, {system} {f}: the spare memory did not help, {x}")
+                if kind == ADDRESS and policy[5] and policy[3] and (x[2] or not x[3]):
+                    bad.append(f"{program}, {system} {f}: left its place, {x}")
                 if KINDS[kind] is None or fine:
                     continue
                 # A word that is not read again cannot matter, unless the check before a backup finds it.
@@ -198,7 +213,7 @@ def check(a):
         busy = next(int(f[1].split(":")[1]) for f, o in zip(code, resume(program, detect, code)) if o[1])
         each = [(half, f"ram:{busy}:{1 << b:x}", 0) for b in range(39)]
         seen = sum(o[1] > 0 for o in resume(program, detect, each))
-        hidden = sum(verdict(o) == "right, no restart" for o in resume(program, (1, 2, 0, 2, 0), each))
+        hidden = sum(verdict(o) == "right, no restart" for o in resume(program, (1, 2, 0, 2, 0, 0), each))
         print(f"{program}: word {busy}, 39 bits flipped one by one: {seen} raise the alert, {hidden} are corrected")
         if seen != 39 or hidden != 39:
             bad.append(f"{program}: a flipped bit was missed")
@@ -208,7 +223,7 @@ def check(a):
 
 def crosscheck(a):
     exe, failed = ibex.BUILD / "driver_verilator", False
-    for program in ibex.PROGRAMS:
+    for program in a.program:
         for kind, system in campaigns():
             policy, faults = SYSTEMS[system], make(program, system, kind, a.faults, a.seed + 8)
             x, y = resume(program, policy, faults, True), resume(program, policy, faults, True, exe)
@@ -223,6 +238,7 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=("memory", "check", "crosscheck"))
     ap.add_argument("--faults", type=int)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--program", nargs="+", choices=ibex.PROGRAMS, default=ibex.PROGRAMS)
     ap.add_argument("--expect", type=Path, help="memory: fail unless the outcomes equal this file")
     args = ap.parse_args()
     args.faults = args.faults or {"memory": 3000}.get(args.cmd, 40)

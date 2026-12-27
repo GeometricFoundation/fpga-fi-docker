@@ -20,9 +20,9 @@ import run as base  # noqa: E402
 from run import CORE, DRIVER, FAILURES, SHADOW, driver, golden, group, ibex, outcome, registers, share  # noqa: E402
 
 TWIN = SHADOW + "u_shadow_core."
-# name: (react to alerts, cycles a store is held, reload the memory, code of the memory, guard), see reaction.h
-POLICIES = {"alerts ignored": (0, 0, 0, 0, 0), "restart, hold 0": (1, 0, 0, 0, 0), "restart, hold 1": (1, 1, 0, 0, 0),
-            "restart, hold 2": (1, 2, 0, 0, 0), "restart from scratch, hold 2": (1, 2, 1, 0, 0)}
+# name: (react to alerts, cycles a store is held, reload the memory, code of the memory, guard, torus), see reaction.h
+POLICIES = {"alerts ignored": (0, 0, 0, 0, 0, 0), "restart, hold 0": (1, 0, 0, 0, 0, 0), "restart, hold 1": (1, 1, 0, 0, 0, 0),
+            "restart, hold 2": (1, 2, 0, 0, 0, 0), "restart from scratch, hold 2": (1, 2, 1, 0, 0, 0)}
 
 
 def spread(faults, line, *args, exe=DRIVER):
@@ -123,7 +123,7 @@ def binary(program, policy):
 
 
 def resume(program, policy, faults, full=False, exe=DRIVER):
-    """policy: a name in POLICIES or its five numbers. Returns, for each fault,
+    """policy: a name in POLICIES or its six numbers. Returns, for each fault,
     [end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
     out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", binary(program, policy),
                  *map(str, POLICIES.get(policy, policy)), "full" if full else "fast", exe=exe)
@@ -178,12 +178,14 @@ def finish(a, doc, summary):
            "harness_sha256": {n: base.sha256((HERE / n).read_bytes().replace(b"\r\n", b"\n"))
                               for n in ("driver.cpp", "reaction.h", "harness.sv", "run.py", "reaction.py", "memory.py", "compile.py",
                                         "programs/main.c", "programs/resume.c", "programs/paths.c")}}
-    out = Path("results") / f"ibex-{a.cmd}.json"
+    some = [p for p in ibex.PROGRAMS if p in summary] if len(summary) < len(ibex.PROGRAMS) else []
+    out = Path("results") / f"ibex-{'-'.join([a.cmd, *some])}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     print(f"\nexpected {a.cmd}:", json.dumps(summary, sort_keys=True))
     if a.expect:
-        if json.loads(a.expect.read_text(encoding="utf-8"))[a.cmd] != summary:
+        known = json.loads(a.expect.read_text(encoding="utf-8"))[a.cmd]
+        if {p: known.get(p) for p in summary} != summary:
             print("the outcomes differ from the published ones")
             return 1
         print("the outcomes match the published ones")
