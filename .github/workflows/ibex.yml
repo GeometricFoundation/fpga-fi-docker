@@ -12,7 +12,24 @@ concurrency:
   group: ibex-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 jobs:
+  sources:  # once for both jobs: the server refuses too many requests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4  # compile.py checks every file against its SHA-256
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
+      - name: Download the sources that are missing
+        run: |
+          for wait in 20 60 120 240 0; do
+            python3 ibex/compile.py fetch && exit 0
+            sleep $wait
+          done
+          exit 1
   lockstep:
+    needs: sources
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -42,6 +59,7 @@ jobs:
           name: ibex
           path: results/
   reaction:
+    needs: sources
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
