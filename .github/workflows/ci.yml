@@ -23,3 +23,17 @@ jobs:
         with:
           name: results
           path: results/
+  container:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image, then tests, co-simulation and campaigns inside it
+        run: make docker
+      - name: Synthesis inside the container
+        run: docker run --rm fpga-fi-sim make synth
+      - name: Campaigns with Docker Compose
+        run: docker compose run --rm fi-runner make matrix
+      - name: Results reach the host and match the published ones
+        run: |
+          sha256sum results/summary.json
+          echo "617a1d16747af5d5eb8643fd1b687d9c199809d9e91b7eaf60b8d2264a490c29  results/summary.json" | sha256sum -c
