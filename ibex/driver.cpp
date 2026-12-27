@@ -8,7 +8,7 @@
 //   driver golden PROGRAM.bin            fault-free run and its results
 //   driver run    PROGRAM.bin [full] < "cycle register bit" lines
 //   driver multi  PROGRAM.bin [full] < "n cycle register bit cycle register bit ..." lines, cycles in order
-//   driver resume PROGRAM.bin REACT HOLD COLD CODE golden|words|full|fast < "cycle register bit" lines
+//   driver resume PROGRAM.bin REACT HOLD COLD CODE GUARD golden|words|full|fast < "cycle register bit" lines
 //
 // "resume" adds a system that reacts to alerts, see reaction.h. In all others alerts are recorded but never acted on, so each run also shows what the
 // fault would have done to a processor without lockstep.
@@ -253,8 +253,8 @@ int main(int argc, char **argv) {
   fclose(f);
 
   if (cmd == "resume") {
-    if (argc < 8) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
-    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]), atoi(argv[6])}, argv[7]);
+    if (argc < 9) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
+    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoi(argv[7])}, argv[8]);
   }
 
   // Fault-free run. states[c] and hosts[c] hold the situation after cycle c.

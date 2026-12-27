@@ -8,16 +8,24 @@
 // starts as a copy of the program image, and a program renews it at the start of
 // each stage by writing to CHECKPOINT. The memory is checked while it is copied:
 // a word that cannot be trusted counts as an alert, and the old backup stays.
+// If two restarts from one backup do not help, the image is loaded again.
 //
+// Guard 1 adds a watchdog, for stages that take too long, and restarts after an
+// exception. Guard 2 adds the comparison for programs with a twin path (paths.c),
+// which the paths themselves never do: a value leaves only if both report it, a
+// backup is made only if they agree on the whole stage, and none can be skipped.
+//
+// "register" can be two names joined by +, the second flipped one cycle later.
 // Faults can also hit the memory: "register" is then ram:WORD:MASK, the wrong
 // bits of a stored word in hexadecimal, and "bit" is not used; ram+backup:WORD:MASK
 // hits the same word in the backup too. Code 0 is a memory
 // without check bits; with 1 every word is stored with its 7 check bits (32 to
 // 38), which Ibex checks; with 2 the memory also corrects single errors.
 static const uint32_t PORT = 0x20000100, PORTS = 64;  // numbered outputs of the programs with checkpoints
-static const uint32_t CHECKPOINT = 0x2000000C;
+static const uint32_t MIRROR = 0x20000800, LATCHES = 256, CHECKPOINT = 0x2000000C,
+                      STAGE = 0x20000010, MIRROR_STAGE = 0x20000014;
 static const int RESET = 4, MAX_RESTARTS = 3, EVERY = 64;
-struct Reaction { bool react; int hold, cold, code; };
+struct Reaction { bool react; int hold, cold, code, guard; };
 struct Waiting { int cycle; uint32_t address, value, be, old; uint64_t old_bad; };
 
 static uint64_t covers(uint32_t be) {  // stored bits that a store writes anew
@@ -30,6 +38,9 @@ struct Unit {  // one processor with its memory
   int irv = 0, ierr = 0, drv = 0, derr = 0; uint32_t ird = 0, drd = 0;  // memory answers for the next cycle
   uint64_t iflip = 0, dflip = 0;                    // wrong bits in them
   int reset = 0, restarts = 0, finish = -1;
+  uint32_t stage = 0, first = 0;                    // stage of the backup, stage reached by the first path
+  int since = 0, tries = 0;                         // start of this stage, restarts from this backup
+  std::map<uint32_t, uint32_t> latch;               // values that wait for the twin path
   bool escaped = false;  // a wrong value reached the outside world
   std::map<uint32_t, uint64_t> bad;                 // wrong bits in the memory; ram holds what should be there
   std::vector<uint32_t> backup; std::map<uint32_t, uint64_t> backup_bad;
@@ -40,7 +51,8 @@ struct Unit {  // one processor with its memory
   bool same(const Unit &o) const {
     return irv == o.irv && ierr == o.ierr && drv == o.drv && derr == o.derr && ird == o.ird && drd == o.drd && !iflip && !dflip &&
            !restarts && !reset && !escaped && finish == o.finish && waiting.empty() && o.waiting.empty() &&
-           written == o.written && port == o.port && ram == o.ram;
+           written == o.written && port == o.port && ram == o.ram && latch == o.latch &&
+           stage == o.stage && first == o.first && since == o.since;
   }
 };
 
@@ -48,7 +60,8 @@ struct Plant {
   Sim sim; Reaction how; const std::vector<uint32_t> &image;
   std::vector<Unit> unit; int cycle = 0;
   std::map<uint32_t, int> read;  // last cycle in which the fault-free run reads or fetches each word
-  const Unit *gold = nullptr;  // end of the fault-free run
+  int longest = 0;               // longest stage of the fault-free run
+  const Unit *gold = nullptr;    // end of the fault-free run
   Plant(Reaction h, const std::vector<uint32_t> &i) : how(h), image(i) {}
 
   void boot() {
@@ -57,10 +70,38 @@ struct Plant {
     sim.restart();
     for (int i = 0; i < RESET; i++) { sim.eval(0); sim.clock(0); }
   }
-  void deliver(Unit &u, const Waiting &w) {
-    if (w.address == FINISHED) { u.finish = cycle; return; }
+  void next_stage(Unit &u) { if (!gold) longest = std::max(longest, cycle - u.since); u.since = cycle; }
+  bool deliver(Unit &u, size_t n) {  // waiting store n leaves; false if the system finds an error
+    const Waiting &w = u.waiting[n];
     uint32_t i = (w.address - PORT) / 4;
-    if (i >= PORTS) return;
+    if (w.address == EXCEPTION) return !how.guard;
+    if (w.address == STAGE) { u.first = w.value; return true; }
+    if (w.address == CHECKPOINT || w.address == MIRROR_STAGE) {
+      if (how.guard == 2 && (~w.value != u.stage + 1 || u.first != u.stage + 1 || !u.latch.empty())) return false;
+      if (how.cold != 3) return true;
+      if (!save(u, n)) return false;
+      u.stage++; u.tries = 0;
+      next_stage(u);
+      return true;
+    }
+    if (w.address == FINISHED) {
+      if (how.guard == 2 && gold && (u.stage != gold->stage || !u.latch.empty())) return false;
+      next_stage(u);
+      u.finish = cycle;
+      return true;
+    }
+    if (how.guard == 2) {
+      if (i < LATCHES) { u.latch[i] = w.value; return w.be == 15; }
+      i = (w.address - MIRROR) / 4;
+      if (i >= LATCHES) return true;
+      auto first = u.latch.find(i);
+      if (w.be != 15 || first == u.latch.end() || first->second != ~w.value) return false;
+      if (i < PORTS) release(u, i, {w.cycle, w.address, ~w.value, 15, 0, 0});
+      u.latch.erase(i);
+    } else if (i < PORTS) release(u, i, w);
+    return true;
+  }
+  void release(Unit &u, uint32_t i, const Waiting &w) {
     if (gold && (w.be != 15 || !(gold->written >> i & 1) || gold->port[i] != w.value)) u.escaped = true;
     u.port[i] = w.value; u.written |= 1ull << i;
   }
@@ -130,7 +171,8 @@ struct Plant {
       u.waiting.push_back({cycle, a, d, be, u.ram[i], wrong});
       if (wrong) set_bad(u, i, wrong & ~covers(be));
       u.ram[i] = (u.ram[i] & ~mask) | (d & mask);
-    } else if (a == FINISHED || a == EXCEPTION || a == CHECKPOINT || (a - PORT) / 4 < PORTS) {
+    } else if (a == FINISHED || a == EXCEPTION || a == CHECKPOINT || (a - PORT) / 4 < PORTS ||
+               (how.guard == 2 && (a == STAGE || a == MIRROR_STAGE || (a - PORT) / 4 < LATCHES || (a - MIRROR) / 4 < LATCHES))) {
       u.waiting.push_back({cycle, a, d, be, 0, 0});
     } else u.derr = 1;
   }
@@ -140,11 +182,14 @@ struct Plant {
       if (w < WORDS) { u.ram[w] = u.waiting[i].old; set_bad(u, w, u.waiting[i].old_bad); }
     }
     u.waiting.clear();
-    if (how.cold == 3 && trusted(u.backup_bad)) {
+    if (how.cold == 3 && u.tries < 2 && trusted(u.backup_bad)) {
+      u.tries++;
       u.ram = u.backup; u.bad = u.backup_bad;
     } else if (how.cold) {  // a damaged backup is not used: back to the program image
       u.ram = u.backup = image; u.bad.clear(); u.backup_bad.clear();
+      u.stage = 0; u.tries = 0;
     }
+    u.latch.clear(); u.first = 0; u.quiet(); u.since = cycle;
     u.restarts++; u.reset = RESET;
   }
   void step() {
@@ -171,15 +216,13 @@ struct Plant {
       if (u.reset) { u.reset--; continue; }
       for (uint32_t v : {get(0, O_IADDR, l), get(O_IADDR, 32, l), get(O_DADDR, 32, l), get(O_WDATA, 32, l)})
         u.trace = (u.trace ^ v) * FNV;
-      if (how.react && get(O_MINOR, 3, l)) { restart(u); continue; }
+      const bool late = how.guard && gold && cycle - u.since > longest + longest / 4 + 100;
+      if (late || (how.react && get(O_MINOR, 3, l))) { restart(u); continue; }
       access(u, l);
       size_t n = 0; bool good = true;
-      while (good && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) {
-        if (how.cold == 3 && u.waiting[n].address == CHECKPOINT) good = save(u, n);
-        deliver(u, u.waiting[n++]);
-      }
+      while (good && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) good = deliver(u, n++);
       u.waiting.erase(u.waiting.begin(), u.waiting.begin() + n);
-      if (!good) { restart(u); u.quiet(); }
+      if (!good) restart(u);
     }
     sim.clock(run); cycle++;
   }
@@ -220,15 +263,20 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
       size_t k = std::min<size_t>((first + 1) / EVERY, states.size() - 1);
       y.sim.load(states[k]); y.unit.assign(n, units[k]); y.cycle = k * EVERY;
     } else y.boot();
-    std::vector<std::string> end(n); std::vector<char> flipped(n);
+    std::vector<std::string> end(n); std::vector<char> flipped(n), half(n);
     for (int open = n; open;) {
       bool flips = false;
-      for (int l = 0; l < n; l++)
-        if (!flipped[l] && x[l].cycle == y.cycle - 1) {
-          flipped[l] = flips = true;
-          bool memory = !x[l].reg.compare(0, 3, "ram");
-          if (!(memory ? y.upset(y.unit[l], x[l].reg) : y.sim.flip(x[l].reg, x[l].bit, l))) { end[l] = "unknown"; open--; }
-        }
+      for (int l = 0; l < n; l++) {
+        if (!end[l].empty() || (half[l] ? x[l].cycle != y.cycle - 2 : flipped[l] || x[l].cycle != y.cycle - 1)) continue;
+        flipped[l] = flips = true;
+        const std::string &reg = x[l].reg;
+        const size_t plus = reg.find('+');
+        bool known;
+        if (!reg.compare(0, 3, "ram")) known = y.upset(y.unit[l], reg);
+        else if (plus == std::string::npos) known = y.sim.flip(reg, x[l].bit, l);
+        else { known = y.sim.flip(half[l] ? reg.substr(plus + 1) : reg.substr(0, plus), x[l].bit, l); half[l] = !half[l]; }
+        if (!known) { end[l] = "unknown"; open--; }
+      }
       if (flips) y.sim.settle();
       size_t k = y.cycle / EVERY;
       W other = ~(W)0;  // lanes not back on the fault-free path
@@ -238,6 +286,7 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
         const Unit &u = y.unit[l];
         if (!flipped[l] || !end[l].empty()) continue;
         if (u.finish >= 0) end[l] = "done";
+        else if (half[l]) continue;  // the second flip comes next
         else if (!(other >> l & 1) && u.same(units[k]) && y.harmless(u)) end[l] = "same";
         else if (u.restarts > MAX_RESTARTS) end[l] = "gave-up";
         else if (y.cycle > (gold.finish + RESET) * (1 + u.restarts) + TIMEOUT) end[l] = "hang";

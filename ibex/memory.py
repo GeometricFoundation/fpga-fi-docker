@@ -1,12 +1,13 @@
 """Faults in the memory of Ibex with lockstep, and restart from a backup (simulated data).
 
-  python3 ibex/memory.py memory [--faults 5000]      what a wrong bit in memory does, with and without a backup
+  python3 ibex/memory.py memory [--faults 3000]      what a wrong bit in memory does, with and without a backup
   python3 ibex/memory.py check                       checks with known answers
   python3 ibex/memory.py crosscheck [--faults 40]    gate netlist against Verilator
 
 An alert restarts the processor and stores are held for two cycles, as in
 reaction.py. The restart goes on with the memory as it is, or with the backup
-made at the start of the current stage of the program.
+made at the start of the current stage of the program. The twin path computes
+every stage again on the same processor, with its own data and another algorithm.
 """
 import argparse
 import random
@@ -20,17 +21,27 @@ import reaction  # noqa: E402
 from reaction import binary, resume, resume_golden, verdict  # noqa: E402
 from run import driver, expected, ibex, registers  # noqa: E402
 
-# name: (react to alerts, cycles a store is held, 0 same memory or 3 backup, code of the memory), see reaction.h
-SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0), "same memory, check bits": (1, 2, 0, 1),
-           "backup, no check bits": (1, 2, 3, 0), "backup, check bits": (1, 2, 3, 1),
-           "backup, correction": (1, 2, 3, 2)}
+# name: (react to alerts, cycles a store is held, 0 same memory or 3 backup, code of the memory, guard), see reaction.h
+SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0), "same memory, check bits": (1, 2, 0, 1, 0),
+           "backup, no check bits": (1, 2, 3, 0, 0), "backup, check bits": (1, 2, 3, 1, 0),
+           "backup, correction": (1, 2, 3, 2, 0), "backup, check bits, watchdog": (1, 2, 3, 1, 1),
+           "backup, check bits, watchdog, twin path": (1, 2, 3, 1, 2),
+           "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2)}
 BOTH, CORE = "one bit, in memory and backup", "one flip-flop of the processor"
-KINDS = {"one bit": ("ram", 1), "two adjacent bits of a word": ("ram", 3), BOTH: ("ram+backup", 1), CORE: None}
+TWIN = "same flip-flop of both cores, one cycle apart"
+KINDS = {"one bit": ("ram", 1), "two adjacent bits of a word": ("ram", 3), BOTH: ("ram+backup", 1), CORE: None,
+         TWIN: None}
 
 
 def campaigns():
-    """(kind, system): the last two kinds only make sense with a backup."""
-    return [(k, s) for k in KINDS for s in SYSTEMS if SYSTEMS[s][2] == 3 or k not in (BOTH, CORE)]
+    """(kind, system) pairs worth a campaign."""
+    def useful(kind, how):
+        if kind == TWIN:
+            return how[2:4] == (3, 1)
+        if how[4] == 1:
+            return False
+        return how[2:4] == (3, 1) if kind == CORE else how[2] == 3 or kind != BOTH
+    return [(k, s) for k in KINDS for s in SYSTEMS if useful(k, SYSTEMS[s])]
 
 
 def words(program, system):
@@ -47,6 +58,10 @@ def make(program, system, kind, n, seed):
     if kind == CORE:
         bits = registers()
         return [(rng.randrange(cycles), *rng.choice(bits)) for _ in range(n)]
+    if kind == TWIN:
+        pairs = reaction.twins(registers())
+        return [(rng.randrange(cycles - 1), f"{x[0]}+{y[0]}", x[1])
+                for x, y in (rng.choice(pairs) for _ in range(n))]
     read, size = words(program, system)
     used = sorted(set(read) | set(range(size)))
     place, pattern = KINDS[kind]
@@ -75,7 +90,7 @@ def memory(a):
     summary = {p: {k: {r["system"]: r["outcomes"] for r in results if (r["program"], r["kind"]) == (p, k)}
                    for k in KINDS} for p in ibex.PROGRAMS}
     return reaction.finish(a, {"schema": "fpga-fi-ibex-memory/v1", "fault_model": "wrong bits in one stored word, "
-                               "or one flip-flop of the processor", "results": results}, summary)
+                               "or flips in the processor", "results": results}, summary)
 
 
 def check(a):
@@ -92,7 +107,7 @@ def check(a):
                 fine = verdict(x) == "right, no restart"
                 if x[0] == "unknown" or x[:5] != y[:5]:
                     bad.append(f"{program}, {system} {f}: {x} with the shortcut, {y} without")
-                if kind == CORE or fine:
+                if kind in (CORE, TWIN) or fine:
                     continue
                 # A word that is not read again cannot matter, unless the check before a backup finds it.
                 if read.get(int(f[1].split(":")[1]), -1) <= f[0] and not (policy[2] == 3 and policy[3]):
@@ -107,7 +122,7 @@ def check(a):
         busy = next(int(f[1].split(":")[1]) for f, o in zip(code, resume(program, detect, code)) if o[1])
         each = [(half, f"ram:{busy}:{1 << b:x}", 0) for b in range(39)]
         seen = sum(o[1] > 0 for o in resume(program, detect, each))
-        hidden = sum(verdict(o) == "right, no restart" for o in resume(program, (1, 2, 0, 2), each))
+        hidden = sum(verdict(o) == "right, no restart" for o in resume(program, (1, 2, 0, 2, 0), each))
         print(f"{program}: word {busy}, 39 bits flipped one by one: {seen} raise the alert, {hidden} are corrected")
         if seen != 39 or hidden != 39:
             bad.append(f"{program}: a flipped bit was missed")
@@ -134,5 +149,5 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--expect", type=Path, help="memory: fail unless the outcomes equal this file")
     args = ap.parse_args()
-    args.faults = args.faults or {"memory": 5000}.get(args.cmd, 40)
+    args.faults = args.faults or {"memory": 3000}.get(args.cmd, 40)
     sys.exit({"memory": memory, "check": check, "crosscheck": crosscheck}[args.cmd](args))

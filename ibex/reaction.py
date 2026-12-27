@@ -20,9 +20,9 @@ import run as base  # noqa: E402
 from run import CORE, DRIVER, FAILURES, SHADOW, driver, golden, group, ibex, outcome, registers, share  # noqa: E402
 
 TWIN = SHADOW + "u_shadow_core."
-# name: (react to alerts, cycles a store is held, reload the memory, code of the memory), see reaction.h
-POLICIES = {"alerts ignored": (0, 0, 0, 0), "restart, hold 0": (1, 0, 0, 0), "restart, hold 1": (1, 1, 0, 0),
-            "restart, hold 2": (1, 2, 0, 0), "restart from scratch, hold 2": (1, 2, 1, 0)}
+# name: (react to alerts, cycles a store is held, reload the memory, code of the memory, guard), see reaction.h
+POLICIES = {"alerts ignored": (0, 0, 0, 0, 0), "restart, hold 0": (1, 0, 0, 0, 0), "restart, hold 1": (1, 1, 0, 0, 0),
+            "restart, hold 2": (1, 2, 0, 0, 0), "restart from scratch, hold 2": (1, 2, 1, 0, 0)}
 
 
 def spread(faults, line, *args, exe=DRIVER):
@@ -118,11 +118,12 @@ def double(a):
 # ------------------------------------------------------------------- recovery
 def binary(program, policy):
     """The programs that keep a backup of the memory ask for it at the start of each stage."""
-    return f"{program}-{'backup' if POLICIES.get(policy, policy)[2] == 3 else 'resume'}"
+    how = POLICIES.get(policy, policy)
+    return f"{program}-{'paths' if how[4] == 2 else 'backup' if how[2] == 3 else 'resume'}"
 
 
 def resume(program, policy, faults, full=False, exe=DRIVER):
-    """policy: a name in POLICIES or its four numbers. Returns, for each fault,
+    """policy: a name in POLICIES or its five numbers. Returns, for each fault,
     [end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
     out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", binary(program, policy),
                  *map(str, POLICIES.get(policy, policy)), "full" if full else "fast", exe=exe)
@@ -174,7 +175,7 @@ def finish(a, doc, summary):
     doc = {**doc, "data_origin": "simulation", "seed": a.seed, "ibex_commit": ibex.PINS["commit"],
            "harness_sha256": {n: base.sha256((HERE / n).read_bytes().replace(b"\r\n", b"\n"))
                               for n in ("driver.cpp", "reaction.h", "harness.sv", "run.py", "reaction.py", "memory.py", "compile.py",
-                                        "programs/main.c", "programs/resume.c")}}
+                                        "programs/main.c", "programs/resume.c", "programs/paths.c")}}
     out = Path("results") / f"ibex-{a.cmd}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")

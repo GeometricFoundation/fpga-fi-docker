@@ -51,7 +51,8 @@ def sources():
 
 def programs():
     for p, source, name in [(p, *x) for p in PROGRAMS for x in (
-            ("main.c", p), ("resume.c", f"{p}-resume"), ("resume.c", f"{p}-backup"))]:
+            ("main.c", p), ("resume.c", f"{p}-resume"), ("resume.c", f"{p}-backup"),
+            ("paths.c", f"{p}-paths"))]:
         elf, img = BUILD / f"{name}.elf", BUILD / f"{name}.bin"
         call("riscv64-unknown-elf-gcc", "-march=rv32imc_zicsr", "-mabi=ilp32", "-Os", "-Wall", "-ffreestanding",
              "-nostdlib", "-static", "-Wl,--build-id=none", f"-D{p.upper()}", f"-D{name.split('-')[-1].upper()}", "-T", HERE / "programs/link.ld",
