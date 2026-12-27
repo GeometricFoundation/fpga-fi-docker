@@ -23,7 +23,7 @@ jobs:
       - name: Checks with known answers
         run: python3 opentitan/run.py check
       - name: Campaigns
-        run: time python3 opentitan/run.py campaign
+        run: time python3 opentitan/run.py campaign --expect opentitan/expected.json
       - uses: actions/upload-artifact@v5
         with:
           name: opentitan
