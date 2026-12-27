@@ -49,7 +49,23 @@ def sources():
     return [str(f) for f in files] + [str(HERE / "harness.sv")]
 
 
+LARGEST = {"crc": 2**32 - 1, "matrix": 65535, "sort": 1000002}  # input allowed
+
+
+def inputs(program):
+    """The inputs of the programs, which main.c and resume.c compute on their own."""
+    x, out = {"crc": 1, "matrix": 2, "sort": 3}[program], []
+    for _ in range({"crc": 16, "matrix": 72, "sort": 24}[program]):
+        x = (x * 1664525 + 1013904223) % 2**32
+        out.append(x)
+    if program == "matrix":  # one matrix, then the other
+        return [v >> 16 for v in out[::2] + out[1::2]]
+    return [v % 1000003 for v in out] if program == "sort" else out
+
+
 def programs():
+    for p in PROGRAMS:
+        (BUILD / f"{p}-paths.in").write_text("\n".join(map(str, [LARGEST[p], *inputs(p)])) + "\n", encoding="utf-8")
     for p, source, name in [(p, *x) for p in PROGRAMS for x in (
             ("main.c", p), ("resume.c", f"{p}-resume"), ("resume.c", f"{p}-backup"),
             ("paths.c", f"{p}-paths"))]:

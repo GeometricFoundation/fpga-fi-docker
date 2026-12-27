@@ -9,7 +9,9 @@ reaction.py. The restart goes on with the memory as it is, or with the backup
 made at the start of the current stage of the program. The twin path computes
 every stage again on the same processor, with its own data and another algorithm. The
 paranoid system also resets the processor after every turn of a path, holds the
-results until the stage is saved and keeps two backups.
+results until the stage is saved and keeps two backups. Its inputs come from one
+source without a check, or from two or three sources that must agree before a
+value reaches the two paths.
 """
 import argparse
 import random
@@ -29,22 +31,51 @@ SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0), "same memory, check bi
            "backup, correction": (1, 2, 3, 2, 0), "backup, check bits, watchdog": (1, 2, 3, 1, 1),
            "backup, check bits, watchdog, twin path": (1, 2, 3, 1, 2),
            "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2),
-           "paranoid, check bits": (1, 2, 3, 1, 3), "paranoid, no check bits": (1, 2, 3, 0, 3)}
+           "paranoid, check bits": (1, 2, 3, 1, 3), "paranoid, no check bits": (1, 2, 3, 0, 3),
+           "paranoid, check bits, two sources": (1, 2, 3, 1, 4),
+           "paranoid, check bits, three sources": (1, 2, 3, 1, 5)}
 BOTH, CORE = "one bit, in memory and backup", "one flip-flop of the processor"
 TWIN = "same flip-flop of both cores, one cycle apart"
 KINDS = {"one bit": ("ram", 1), "two adjacent bits of a word": ("ram", 3), BOTH: ("ram+backup", 1), CORE: None,
          TWIN: None}
+# Wrong inputs: who sends it (a bit for each source), whether the check bits fit, how many times, what is wrong
+# (one bit, any value, an allowed value, one bit on the wire, an old record), and what must happen with two
+# and with three sources ("" if it depends on the value).
+RIGHT, STOP, WRONG = "right, no restart", "stopped, inputs not confirmed", "wrong, no restart"
+SOURCES = {"input: one source, one wrong bit once": (1, 0, 1, "bit", RIGHT, RIGHT),
+           "input: one source, one wrong bit always": (1, 0, 99, "bit", STOP, RIGHT),
+           "input: one source, wrong value once": (1, 1, 1, "allowed", RIGHT, RIGHT),
+           "input: one source, wrong value always": (1, 1, 99, "allowed", STOP, STOP),
+           "input: two sources, same wrong value": (3, 1, 99, "allowed", WRONG, STOP),
+           "input: all sources, same wrong bit on the wire": (7, 1, 99, "wire", WRONG, STOP),
+           "input: all sources, same old record": (7, 1, 99, "old", WRONG, STOP),
+           "input: all sources, same wrong value of any size": (7, 1, 99, "any", WRONG, ""),
+           "input: all sources, same wrong value that is allowed": (7, 1, 99, "allowed", WRONG, WRONG)}
+BUFFER = "input: one bit after the check, on the way to one path"
+KINDS.update(dict.fromkeys([*SOURCES, BUFFER]))
 
 
 def campaigns():
     """(kind, system) pairs worth a campaign."""
     def useful(kind, how):
+        if kind in SOURCES or kind == BUFFER:
+            return how[3:] in ((1, 3), (1, 4), (1, 5))
+        if how[3:] in ((1, 3), (1, 4)):  # they differ from three sources only in the inputs
+            return False
         if kind == TWIN:
             return how[2:4] == (3, 1)
         if how[4] == 1:
             return False
         return how[2:4] == (3, 1) if kind == CORE else how[2] == 3 or kind != BOTH
     return [(k, s) for k in KINDS for s in SYSTEMS if useful(k, SYSTEMS[s])]
+
+
+def result(o):
+    """verdict(), but a run without all results says whether a wrong value got out."""
+    v = verdict(o)
+    if v != "not recovered":
+        return v
+    return "wrong value got out, no recovery" if o[2] else "stopped, no wrong value got out"
 
 
 def words(program, system):
@@ -65,6 +96,21 @@ def make(program, system, kind, n, seed):
         pairs = reaction.twins(registers())
         return [(rng.randrange(cycles - 1), f"{x[0]}+{y[0]}", x[1])
                 for x, y in (rng.choice(pairs) for _ in range(n))]
+    if kind in SOURCES or kind == BUFFER:
+        size, last = map(int, driver("resume", binary(program, SYSTEMS[system]), *map(str, SYSTEMS[system]), "inputs")[0].split())
+        if kind == BUFFER:
+            return [(rng.randrange(last), f"buffer:{rng.randrange(2)}:{rng.randrange(size)}:{1 << rng.randrange(39):x}", 0)
+                    for _ in range(n)]
+        who, valid, times, what = SOURCES[kind][:4]
+        values, out = ibex.inputs(program), []
+        for _ in range(n):
+            word, mask = rng.randrange(size), 1 << rng.randrange(32)
+            if what in ("any", "allowed", "old"):
+                top = 2**32 - 1 if what == "any" else ibex.LARGEST[program]
+                mask = values[word] ^ rng.choice([rng.randrange(values[word] or 1), rng.randint(values[word], top)])
+                mask = mask or values[word] ^ (values[word] - 1 if values[word] else 1)
+            out.append((0, f"source:{who}:{word}:{mask:x}:{valid}:{times}:{int(what == 'wire')}:{int(what == 'old')}", 0))
+        return out
     read, size = words(program, system)
     used = sorted(set(read) | set(range(size)))
     place, pattern = KINDS[kind]
@@ -84,7 +130,7 @@ def memory(a):
             results.append({"program": program, "kind": kind, "system": system, "injected": len(faults),
                             "words": {"program": size, "data": len(set(read) - set(range(size)))},
                             "cycles": int(resume_golden(program, SYSTEMS[system])[0]["cycles"]),
-                            "outcomes": dict(sorted(Counter(map(verdict, out)).items())),
+                            "outcomes": dict(sorted(Counter(map(result, out)).items())),
                             "restarts": dict(sorted(Counter(str(o[1]) for o in out).items())),
                             "extra_cycles": {"median": extra[len(extra) // 2], "max": extra[-1]} if extra else {}})
             v = results[-1]
@@ -110,7 +156,13 @@ def check(a):
                 fine = verdict(x) == "right, no restart"
                 if x[0] == "unknown" or x[:5] != y[:5]:
                     bad.append(f"{program}, {system} {f}: {x} with the shortcut, {y} without")
-                if kind in (CORE, TWIN) or fine:
+                if kind in SOURCES and policy[4] >= 4 and result(x) != (SOURCES[kind][policy[4]] or result(x)):
+                    bad.append(f"{program}, {system} {f}: {x}")
+                if kind in SOURCES and policy[4] < 4 and not x[2]:
+                    bad.append(f"{program}, {system} {f}: the wrong input did not matter, {x}")
+                if kind == BUFFER and (x[2] or not x[3]):
+                    bad.append(f"{program}, {system} {f}: {x}")
+                if KINDS[kind] is None or fine:
                     continue
                 # A word that is not read again cannot matter, unless the check before a backup finds it.
                 if read.get(int(f[1].split(":")[1]), -1) <= f[0] and not (policy[2] == 3 and policy[3]):

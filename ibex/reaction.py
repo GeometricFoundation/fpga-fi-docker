@@ -137,6 +137,8 @@ def resume_golden(program, policy, exe=DRIVER):
 
 
 def verdict(o):
+    if o[0] == "no-input":
+        return "stopped, inputs not confirmed"
     restarts, escaped, right = o[1:4]
     if not restarts:
         return "right, no restart" if right and not escaped else "wrong, no restart"
