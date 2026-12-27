@@ -7,7 +7,9 @@
 An alert restarts the processor and stores are held for two cycles, as in
 reaction.py. The restart goes on with the memory as it is, or with the backup
 made at the start of the current stage of the program. The twin path computes
-every stage again on the same processor, with its own data and another algorithm.
+every stage again on the same processor, with its own data and another algorithm. The
+paranoid system also resets the processor after every turn of a path, holds the
+results until the stage is saved and keeps two backups.
 """
 import argparse
 import random
@@ -26,7 +28,8 @@ SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0), "same memory, check bi
            "backup, no check bits": (1, 2, 3, 0, 0), "backup, check bits": (1, 2, 3, 1, 0),
            "backup, correction": (1, 2, 3, 2, 0), "backup, check bits, watchdog": (1, 2, 3, 1, 1),
            "backup, check bits, watchdog, twin path": (1, 2, 3, 1, 2),
-           "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2)}
+           "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2),
+           "paranoid, check bits": (1, 2, 3, 1, 3), "paranoid, no check bits": (1, 2, 3, 0, 3)}
 BOTH, CORE = "one bit, in memory and backup", "one flip-flop of the processor"
 TWIN = "same flip-flop of both cores, one cycle apart"
 KINDS = {"one bit": ("ram", 1), "two adjacent bits of a word": ("ram", 3), BOTH: ("ram+backup", 1), CORE: None,

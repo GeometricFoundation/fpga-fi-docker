@@ -119,7 +119,7 @@ def double(a):
 def binary(program, policy):
     """The programs that keep a backup of the memory ask for it at the start of each stage."""
     how = POLICIES.get(policy, policy)
-    return f"{program}-{'paths' if how[4] == 2 else 'backup' if how[2] == 3 else 'resume'}"
+    return f"{program}-{'paths' if how[4] >= 2 else 'backup' if how[2] == 3 else 'resume'}"
 
 
 def resume(program, policy, faults, full=False, exe=DRIVER):

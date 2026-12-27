@@ -14,6 +14,9 @@
 // exception. Guard 2 adds the comparison for programs with a twin path (paths.c),
 // which the paths themselves never do: a value leaves only if both report it, a
 // backup is made only if they agree on the whole stage, and none can be skipped.
+// Guard 3 trusts even less: results leave only once the whole stage is agreed on
+// and saved, the processor is reset after every turn of a path, so that nothing
+// left in it can reach the other path, and the backup before the last is kept too.
 //
 // "register" can be two names joined by +, the second flipped one cycle later.
 // Faults can also hit the memory: "register" is then ram:WORD:MASK, the wrong
@@ -41,6 +44,9 @@ struct Unit {  // one processor with its memory
   uint32_t stage = 0, first = 0;                    // stage of the backup, stage reached by the first path
   int since = 0, tries = 0;                         // start of this stage, restarts from this backup
   std::map<uint32_t, uint32_t> latch;               // values that wait for the twin path
+  std::map<uint32_t, uint32_t> agreed;              // guard 3: values that wait for the end of the stage
+  std::vector<uint32_t> older; std::map<uint32_t, uint64_t> older_bad;  // guard 3: the backup before
+  bool renew = false;                               // guard 3: a path has ended its turn
   bool escaped = false;  // a wrong value reached the outside world
   std::map<uint32_t, uint64_t> bad;                 // wrong bits in the memory; ram holds what should be there
   std::vector<uint32_t> backup; std::map<uint32_t, uint64_t> backup_bad;
@@ -50,8 +56,8 @@ struct Unit {  // one processor with its memory
   void quiet() { irv = ierr = drv = derr = 0; ird = drd = 0; iflip = dflip = 0; }
   bool same(const Unit &o) const {
     return irv == o.irv && ierr == o.ierr && drv == o.drv && derr == o.derr && ird == o.ird && drd == o.drd && !iflip && !dflip &&
-           !restarts && !reset && !escaped && finish == o.finish && waiting.empty() && o.waiting.empty() &&
-           written == o.written && port == o.port && ram == o.ram && latch == o.latch &&
+           !restarts && reset == o.reset && !escaped && finish == o.finish && waiting.empty() && o.waiting.empty() &&
+           written == o.written && port == o.port && ram == o.ram && latch == o.latch && agreed == o.agreed &&
            stage == o.stage && first == o.first && since == o.since;
   }
 };
@@ -75,28 +81,35 @@ struct Plant {
     const Waiting &w = u.waiting[n];
     uint32_t i = (w.address - PORT) / 4;
     if (w.address == EXCEPTION) return !how.guard;
-    if (w.address == STAGE) { u.first = w.value; return true; }
+    if (w.address == STAGE) { u.first = w.value; u.renew = how.guard == 3; return true; }
     if (w.address == CHECKPOINT || w.address == MIRROR_STAGE) {
-      if (how.guard == 2 && (~w.value != u.stage + 1 || u.first != u.stage + 1 || !u.latch.empty())) return false;
+      if (how.guard >= 2 && (~w.value != u.stage + 1 || u.first != u.stage + 1 || !u.latch.empty())) return false;
       if (how.cold != 3) return true;
+      std::vector<uint32_t> last = u.backup; std::map<uint32_t, uint64_t> last_bad = u.backup_bad;
       if (!save(u, n)) return false;
+      if (how.guard == 3) {
+        u.older = last; u.older_bad = last_bad; u.renew = true;
+        for (auto &x : u.agreed) release(u, x.first, {w.cycle, w.address, x.second, 15, 0, 0});
+        u.agreed.clear();
+      }
       u.stage++; u.tries = 0;
       next_stage(u);
       return true;
     }
     if (w.address == FINISHED) {
-      if (how.guard == 2 && gold && (u.stage != gold->stage || !u.latch.empty())) return false;
+      if (how.guard >= 2 && gold && (u.stage != gold->stage || !u.latch.empty())) return false;
       next_stage(u);
       u.finish = cycle;
       return true;
     }
-    if (how.guard == 2) {
+    if (how.guard >= 2) {
       if (i < LATCHES) { u.latch[i] = w.value; return w.be == 15; }
       i = (w.address - MIRROR) / 4;
       if (i >= LATCHES) return true;
       auto first = u.latch.find(i);
       if (w.be != 15 || first == u.latch.end() || first->second != ~w.value) return false;
-      if (i < PORTS) release(u, i, {w.cycle, w.address, ~w.value, 15, 0, 0});
+      if (i < PORTS && how.guard == 3) u.agreed[i] = ~w.value;
+      else if (i < PORTS) release(u, i, {w.cycle, w.address, ~w.value, 15, 0, 0});
       u.latch.erase(i);
     } else if (i < PORTS) release(u, i, w);
     return true;
@@ -172,25 +185,33 @@ struct Plant {
       if (wrong) set_bad(u, i, wrong & ~covers(be));
       u.ram[i] = (u.ram[i] & ~mask) | (d & mask);
     } else if (a == FINISHED || a == EXCEPTION || a == CHECKPOINT || (a - PORT) / 4 < PORTS ||
-               (how.guard == 2 && (a == STAGE || a == MIRROR_STAGE || (a - PORT) / 4 < LATCHES || (a - MIRROR) / 4 < LATCHES))) {
+               (how.guard >= 2 && (a == STAGE || a == MIRROR_STAGE || (a - PORT) / 4 < LATCHES || (a - MIRROR) / 4 < LATCHES))) {
       u.waiting.push_back({cycle, a, d, be, 0, 0});
     } else u.derr = 1;
   }
-  void restart(Unit &u) {
+  void drop(Unit &u) {  // forget the waiting stores and reset the processor
     for (size_t i = u.waiting.size(); i--;) {
       uint32_t w = (u.waiting[i].address - BASE) / 4;
       if (w < WORDS) { u.ram[w] = u.waiting[i].old; set_bad(u, w, u.waiting[i].old_bad); }
     }
-    u.waiting.clear();
+    u.waiting.clear(); u.quiet();
+    u.renew = false; u.reset = RESET;
+  }
+  void restart(Unit &u) {
+    drop(u);
     if (how.cold == 3 && u.tries < 2 && trusted(u.backup_bad)) {
       u.tries++;
       u.ram = u.backup; u.bad = u.backup_bad;
+    } else if (how.guard == 3 && !u.older.empty() && trusted(u.older_bad)) {  // one stage further back
+      u.ram = u.backup = u.older; u.bad = u.backup_bad = u.older_bad;
+      u.older.clear(); u.older_bad.clear();
+      u.stage--; u.tries = 1;
     } else if (how.cold) {  // a damaged backup is not used: back to the program image
-      u.ram = u.backup = image; u.bad.clear(); u.backup_bad.clear();
+      u.ram = u.backup = image; u.bad.clear(); u.backup_bad.clear(); u.older.clear(); u.older_bad.clear();
       u.stage = 0; u.tries = 0;
     }
-    u.latch.clear(); u.first = 0; u.quiet(); u.since = cycle;
-    u.restarts++; u.reset = RESET;
+    u.latch.clear(); u.agreed.clear(); u.first = 0; u.since = cycle;
+    u.restarts++;
   }
   void step() {
     W run = ~(W)0;
@@ -220,9 +241,10 @@ struct Plant {
       if (late || (how.react && get(O_MINOR, 3, l))) { restart(u); continue; }
       access(u, l);
       size_t n = 0; bool good = true;
-      while (good && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) good = deliver(u, n++);
+      while (good && !u.renew && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) good = deliver(u, n++);
       u.waiting.erase(u.waiting.begin(), u.waiting.begin() + n);
       if (!good) restart(u);
+      else if (u.renew) drop(u);
     }
     sim.clock(run); cycle++;
   }
@@ -288,7 +310,7 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
         if (u.finish >= 0) end[l] = "done";
         else if (half[l]) continue;  // the second flip comes next
         else if (!(other >> l & 1) && u.same(units[k]) && y.harmless(u)) end[l] = "same";
-        else if (u.restarts > MAX_RESTARTS) end[l] = "gave-up";
+        else if (u.restarts > MAX_RESTARTS * (how.guard == 3 ? 2 : 1)) end[l] = "gave-up";
         else if (y.cycle > (gold.finish + RESET) * (1 + u.restarts) + TIMEOUT) end[l] = "hang";
         else continue;
         open--;
