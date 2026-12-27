@@ -8,7 +8,7 @@
 //   driver golden PROGRAM.bin            fault-free run and its results
 //   driver run    PROGRAM.bin [full] < "cycle register bit" lines
 //   driver multi  PROGRAM.bin [full] < "n cycle register bit cycle register bit ..." lines, cycles in order
-//   driver resume PROGRAM.bin REACT HOLD COLD CODE GUARD TORUS golden|words|inputs|full|fast < "cycle register bit" lines
+//   driver resume PROGRAM.bin REACT HOLD COLD CODE GUARD TORUS golden|words|inputs|busy|full|fast < "cycle register bit" lines
 //
 // "resume" adds a system that reacts to alerts, see reaction.h. In all others alerts are recorded but never acted on, so each run also shows what the
 // fault would have done to a processor without lockstep.

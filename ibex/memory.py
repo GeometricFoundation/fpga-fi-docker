@@ -69,8 +69,11 @@ LATE = "right, found by the round after the end"
 KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK, ADDRESS, TWO, TOTAL, BLIND]))
 
 
-def runs(kind, n):
-    """Fewer for inputs, which have few different outcomes, and for lasting faults, which run to the end."""
+def runs(kind, system, n):
+    """Fewer for inputs, which have few different outcomes, and for lasting faults, which run to the end;
+    more for the same fault in both cores, where a wrong result is rare."""
+    if kind == TWIN and SYSTEMS[system][5]:
+        return 10 * n
     return n // 6 if kind in SOURCES or kind == BUFFER else n // 3 if kind in (CELL, STUCK) else n
 
 
@@ -118,18 +121,24 @@ def make(program, system, kind, n, seed):
     """Random faults: stored bits of the words that the program contains or reads, or flip-flops."""
     rng = random.Random(f"{seed} {kind}")
     cycles = int(resume_golden(program, SYSTEMS[system])[0]["cycles"])
+    if kind in (CORE, TWIN, STUCK, ADDRESS) and SYSTEMS[system][5]:
+        # A fault in a processor that is held in reset does nothing: only the cycles in which it runs.
+        lines = driver("resume", binary(program, SYSTEMS[system]), *map(str, SYSTEMS[system]), "busy")
+        busy = [c for a, b in (map(int, x.split()) for x in lines) for c in range(a, b + 1)]
+    else:
+        busy = range(cycles)
     if kind == CORE:
         bits = registers()
-        return [(rng.randrange(cycles), *rng.choice(bits)) for _ in range(n)]
+        return [(rng.choice(busy), *rng.choice(bits)) for _ in range(n)]
     if kind == ADDRESS:
-        return [(rng.randrange(cycles), f"address:{rng.randrange(2)}:{rng.randrange(11)}", 0) for _ in range(n)]
+        return [(rng.choice(busy), f"address:{rng.randrange(2)}:{rng.randrange(11)}", 0) for _ in range(n)]
     if kind == STUCK:
         bits, cpus = registers(), 2 if SYSTEMS[system][4] >= 6 else 1
-        return [(rng.randrange(cycles), f"stuck:{rng.randrange(cpus)}:{rng.randrange(2)}:{r}", b)
+        return [(rng.choice(busy), f"stuck:{rng.randrange(cpus)}:{rng.randrange(2)}:{r}", b)
                 for r, b in (rng.choice(bits) for _ in range(n))]
     if kind == TWIN:
         pairs = reaction.twins(registers())
-        return [(rng.randrange(cycles - 1), f"{x[0]}+{y[0]}", x[1])
+        return [(rng.choice(busy[:-1]), f"{x[0]}+{y[0]}", x[1])
                 for x, y in (rng.choice(pairs) for _ in range(n))]
     if kind in SOURCES or kind == BUFFER:
         size, last = map(int, driver("resume", binary(program, SYSTEMS[system]), *map(str, SYSTEMS[system]), "inputs")[0].split())
@@ -174,7 +183,7 @@ def memory(a):
     results = []
     for program in a.program:
         for kind, system in campaigns(a.part):
-            faults = make(program, system, kind, runs(kind, a.faults), a.seed)
+            faults = make(program, system, kind, runs(kind, system, a.faults), a.seed)
             out = resume(program, SYSTEMS[system], faults)
             extra = sorted(o[4] for o in out if o[1] and o[0] == "done")
             read, size = words(program, system)

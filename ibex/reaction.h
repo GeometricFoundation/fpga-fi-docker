@@ -14,7 +14,7 @@
 // Guard 1 adds a watchdog, for stages that take too long, and restarts after an
 // exception. Guard 2 adds the comparison for programs with a twin path (paths.c),
 // which the paths themselves never do: a value leaves only if both report it, a
-// backup is made only if they agree on the whole stage, and none can be skipped.
+// backup is made only if they agree on the whole stage, and none can be skipped or added.
 // Guard 3 trusts even less: results leave only once the whole stage is agreed on
 // and saved, the processor is reset after every turn of a path, so that nothing
 // left in it can reach the other path, and the backup before the last is kept too.
@@ -263,6 +263,7 @@ struct Plant {
     if (w.address == STAGE) { u.first = w.value; u.renew = how.guard >= 3; return true; }
     if (w.address == CHECKPOINT || w.address == MIRROR_STAGE) {
       if (how.guard >= 2 && (~w.value != u.stage + 1 || u.first != u.stage + 1 || !u.latch.empty())) return false;
+      if (how.guard >= 2 && gold && u.stage >= gold->stage) return false;  // both paths went on after the last stage
       if (how.cold != 3) return true;
       if (how.torus) { u.pending = w; return true; }
       if (!save(u, n)) return false;
@@ -601,13 +602,22 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
   Plant y(how, image);
   std::vector<Sim::State> states; std::vector<Unit> units;  // of the fault-free run, every EVERY cycles
   y.boot();
+  std::vector<int> busy;  // cycles in which the processor runs
   while (y.unit[0].finish < 0) {
+    if (!y.unit[0].reset && y.unit[0].pending.cycle < 0) busy.push_back(y.cycle);
     if (y.cycle % EVERY == 0) { states.push_back(y.sim.save()); units.push_back(y.unit[0]); }
     y.step();
     if (y.cycle > 100000 || y.unit[0].restarts) { fprintf(stderr, "the fault-free program does not finish\n"); return 1; }
   }
   const Unit gold = y.unit[0];
   if (mode == "inputs") { printf("%d %d\n", (int)inputs.size(), y.last_input); return 0; }
+  if (mode == "busy") {  // as ranges
+    for (size_t i = 0, k; i < busy.size(); i = k) {
+      for (k = i + 1; k < busy.size() && busy[k] == busy[k - 1] + 1;) k++;
+      printf("%d %d\n", busy[i], busy[k - 1]);
+    }
+    return 0;
+  }
   if (mode == "words") {
     for (auto &w : y.read) printf("%u %d\n", w.first, w.second);
     return 0;
@@ -617,7 +627,7 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
     for (uint32_t i = 0; i < PORTS; i++) if (gold.written >> i & 1) printf("%u\n", gold.port[i]);
     return 0;
   }
-  y.gold = &gold;
+  y.gold = &gold;  // a run is a hang only once the watchdog has had the time to act
   std::vector<Flip> faults;
   for (Flip x; std::cin >> x.cycle >> x.reg >> x.bit;) {
     if (x.cycle < 0 || x.cycle >= gold.finish) { fprintf(stderr, "cycle out of range\n"); return 2; }
@@ -666,7 +676,7 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
         else if (half[l]) continue;  // the second flip comes next
         else if (!(other >> l & 1) && u.same(units[k]) && y.harmless(u)) end[l] = "same";
         else if (u.restarts > MAX_RESTARTS * (how.guard >= 3 ? 2 : 1)) end[l] = "gave-up";
-        else if (y.cycle > (gold.finish + RESET) * (1 + u.restarts) + TIMEOUT) end[l] = "hang";
+        else if (y.cycle > (gold.finish + RESET) * (1 + u.restarts) + TIMEOUT + (how.guard ? 2 * y.longest : 0)) end[l] = "hang";
         else continue;
         last[l] = u;  // the run goes on until the others end, but no longer counts
         open--;
