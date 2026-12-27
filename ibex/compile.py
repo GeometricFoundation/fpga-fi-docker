@@ -76,7 +76,7 @@ def netlist():
         subprocess.run([str(BUILD / "sv2v"), "-DSYNTHESIS", *(f"-I{i}" for i in INCLUDES), *sources()],
                        check=True, stdout=out)
     call("yosys", "-q", "-l", BUILD / "yosys.log", "-p",
-         f"read_verilog -sv -mem2reg {BUILD}/ibex_harness.v; hierarchy -check -top ibex_harness; proc; "
+         f"read_verilog -sv -mem2reg {BUILD}/ibex_harness.v; hierarchy -check -top ibex_harness; proc -norom; "
          "select -set ffs t:$dff t:$adff t:$dffe t:$adffe t:$aldff t:$sdff t:$dffsr; "
          "select -set regs @ffs %co1:+[Q] w:* %i; setattr -set fi_reg 1 @regs; "
          f"flatten; opt_clean; opt_expr; opt_clean; check -assert; write_json {BUILD}/words.json; "
