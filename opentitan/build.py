@@ -63,7 +63,8 @@ def sources():
 
 def call(*cmd):
     print("+", " ".join(str(c) for c in cmd)[:300], flush=True)
-    subprocess.run([str(c) for c in cmd], check=True)
+    if subprocess.run([str(c) for c in cmd]).returncode:
+        raise SystemExit(f"{cmd[0]} failed")
 
 
 FF = {"$_DFF_P_": None, "$_DFF_PN0_": 0, "$_DFF_PN1_": 1}  # type: reset value
@@ -194,7 +195,7 @@ def gates():
 def verilator():
     call("verilator", "--cc", "--exe", "--build", "-j", "0", "-O3", "--vpi", "--public-flat-rw",
          "-Wno-fatal", "-Wno-lint", "-Wno-style", "+define+SYNTHESIS", f"+incdir+{INC}",
-         "--top-module", "ot_harness", "--quiet", "-CFLAGS", "-std=c++17 -w -DUSE_VERILATOR",
+         "--top-module", "ot_harness", "-CFLAGS", "-std=c++17 -w -DUSE_VERILATOR",
          "-MAKEFLAGS", "-s OPT_FAST=-O1 OPT_SLOW=-O0",
          "--Mdir", BUILD / "verilated", "-o", BUILD / "driver_verilator",
          *sources(), HERE / "driver.cpp")
