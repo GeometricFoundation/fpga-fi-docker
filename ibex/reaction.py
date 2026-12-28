@@ -20,15 +20,18 @@ import run as base  # noqa: E402
 from run import CORE, DRIVER, FAILURES, SHADOW, driver, golden, group, ibex, outcome, registers, share  # noqa: E402
 
 TWIN = SHADOW + "u_shadow_core."
-# name: (react to alerts, cycles a store is held, reload the memory)
-POLICIES = {"alerts ignored": (0, 0, 0), "restart, hold 0": (1, 0, 0), "restart, hold 1": (1, 1, 0),
-            "restart, hold 2": (1, 2, 0), "restart from scratch, hold 2": (1, 2, 1)}
+# name: (react to alerts, cycles a store is held, reload the memory, code of the memory, guard, torus, copies of the arbiter), see reaction.h
+POLICIES = {"alerts ignored": (0, 0, 0, 0, 0, 0, 1), "restart, hold 0": (1, 0, 0, 0, 0, 0, 1),
+            "restart, hold 1": (1, 1, 0, 0, 0, 0, 1), "restart, hold 2": (1, 2, 0, 0, 0, 0, 1),
+            "restart from scratch, hold 2": (1, 2, 1, 0, 0, 0, 1)}
 
 
 def spread(faults, line, *args, exe=DRIVER):
     """Run the driver on every CPU; one list of output words per fault, in order."""
     order = sorted(range(len(faults)), key=lambda i: line(faults[i])[0])  # runs of a batch start together
     size = min(640, 64 * max(1, len(faults) // (64 * (os.cpu_count() or 1))))  # whole batches, work for every CPU
+    if exe != DRIVER:  # Verilator does one run at a time
+        size = -(-len(faults) // (os.cpu_count() or 1)) or 1
     parts = [order[k:k + size] for k in range(0, len(faults), size)]
     result = [None] * len(faults)
 
@@ -116,20 +119,29 @@ def double(a):
 
 
 # ------------------------------------------------------------------- recovery
+def binary(program, policy):
+    """The programs that keep a backup of the memory ask for it at the start of each stage."""
+    how = POLICIES.get(policy, policy)
+    return f"{program}-{'paths' if how[4] >= 2 else 'backup' if how[2] == 3 else 'resume'}"
+
+
 def resume(program, policy, faults, full=False, exe=DRIVER):
-    """[end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
-    out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", f"{program}-resume",
-                 *map(str, POLICIES[policy]), *(["full"] if full else []), exe=exe)
+    """policy: a name in POLICIES or its seven numbers. Returns, for each fault,
+    [end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
+    out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", binary(program, policy),
+                 *map(str, POLICIES.get(policy, policy)), "full" if full else "fast", exe=exe)
     return [[k, *map(int, v[:4]), v[4]] if v else [k] for k, *v in out]
 
 
 def resume_golden(program, policy, exe=DRIVER):
-    head, *values = driver("resume", f"{program}-resume", *map(str, POLICIES[policy]), "golden", exe=exe)
+    head, *values = driver("resume", binary(program, policy), *map(str, POLICIES.get(policy, policy)), "golden", exe=exe)
     words = head.split()
     return dict(zip(words[::2], words[1::2])), [int(v) for v in values]
 
 
 def verdict(o):
+    if o[0] == "no-input":
+        return "stopped, inputs not confirmed"
     restarts, escaped, right = o[1:4]
     if not restarts:
         return "right, no restart" if right and not escaped else "wrong, no restart"
@@ -164,17 +176,21 @@ def recover(a):
                       "results": results}, summary)
 
 
-def finish(a, doc, summary):
+def finish(a, doc, summary, chosen=lambda known: known):
     doc = {**doc, "data_origin": "simulation", "seed": a.seed, "ibex_commit": ibex.PINS["commit"],
            "harness_sha256": {n: base.sha256((HERE / n).read_bytes().replace(b"\r\n", b"\n"))
-                              for n in ("driver.cpp", "reaction.h", "harness.sv", "run.py", "reaction.py", "compile.py",
-                                        "programs/main.c", "programs/resume.c")}}
-    out = Path("results") / f"ibex-{a.cmd}.json"
+                              for n in ("driver.cpp", "reaction.h", "harness.sv", "run.py", "reaction.py", "memory.py", "compile.py",
+                                        "programs/main.c", "programs/resume.c", "programs/paths.c")}}
+    some = [p for p in ibex.PROGRAMS if p in summary] if len(summary) < len(ibex.PROGRAMS) else []
+    if getattr(a, "part", (1, 1))[1] > 1:
+        some = [*some, str(a.part[0])]
+    out = Path("results") / f"ibex-{'-'.join([a.cmd, *some])}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     print(f"\nexpected {a.cmd}:", json.dumps(summary, sort_keys=True))
     if a.expect:
-        if json.loads(a.expect.read_text(encoding="utf-8"))[a.cmd] != summary:
+        known = chosen(json.loads(a.expect.read_text(encoding="utf-8"))[a.cmd])
+        if {p: known.get(p) for p in summary} != summary:
             print("the outcomes differ from the published ones")
             return 1
         print("the outcomes match the published ones")

@@ -8,7 +8,7 @@
 //   driver golden PROGRAM.bin            fault-free run and its results
 //   driver run    PROGRAM.bin [full] < "cycle register bit" lines
 //   driver multi  PROGRAM.bin [full] < "n cycle register bit cycle register bit ..." lines, cycles in order
-//   driver resume PROGRAM.bin REACT HOLD COLD golden|full|fast < "cycle register bit" lines
+//   driver resume PROGRAM.bin REACT HOLD COLD CODE GUARD TORUS COPIES golden|words|inputs|busy|arbiter|full|fast < "cycle register bit" lines
 //
 // "resume" adds a system that reacts to alerts, see reaction.h. In all others alerts are recorded but never acted on, so each run also shows what the
 // fault would have done to a processor without lockstep.
@@ -19,14 +19,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 typedef uint64_t W;  // one signal bit in up to 64 parallel runs ("lanes")
-enum { I_IRV, I_IERR, I_IRD, I_DRV = I_IRD + 32, I_DERR, I_DRD, N_IN = I_DRD + 32 };
+enum { I_IRV, I_IERR, I_IRD, I_DRV = I_IRD + 32, I_DERR, I_DRD, I_IFLIP = I_DRD + 32,
+       I_DFLIP = I_IFLIP + 39, I_CORRECT = I_DFLIP + 39, N_IN };
 enum { O_IREQ, O_DREQ, O_WE, O_MINOR, O_INTERNAL, O_BUS, O_BE, O_IADDR = O_BE + 4, O_DADDR = O_IADDR + 32,
        O_WDATA = O_DADDR + 32, N_OUT = O_WDATA + 32 };
 
@@ -41,6 +44,7 @@ struct Sim {
   VerilatedContext ctx;
   std::unique_ptr<Vibex_harness> top;
   static uint32_t word(const W *b) { uint32_t v = 0; for (int i = 0; i < 32; i++) v |= (uint32_t)(b[i] & 1) << i; return v; }
+  static uint64_t wide(const W *b) { uint64_t v = 0; for (int i = 0; i < 39; i++) v |= (b[i] & 1) << i; return v; }
   static void bits(W *b, int n, uint32_t v) { for (int i = 0; i < n; i++) b[i] = v >> i & 1; }
   void restart() {
     if (top) top->final();
@@ -51,6 +55,7 @@ struct Sim {
     top->rst_ni = rst;
     top->instr_rvalid_i = in[I_IRV] & 1; top->instr_err_i = in[I_IERR] & 1; top->instr_rdata_i = word(in + I_IRD);
     top->data_rvalid_i = in[I_DRV] & 1; top->data_err_i = in[I_DERR] & 1; top->data_rdata_i = word(in + I_DRD);
+    top->instr_flip_i = wide(in + I_IFLIP); top->data_flip_i = wide(in + I_DFLIP); top->correct_i = in[I_CORRECT] & 1;
     top->clk_i = 0; top->eval();
     out[O_IREQ] = top->instr_req_o; out[O_DREQ] = top->data_req_o; out[O_WE] = top->data_we_o;
     out[O_MINOR] = top->alert_minor_o; out[O_INTERNAL] = top->alert_internal_o; out[O_BUS] = top->alert_bus_o;
@@ -64,7 +69,7 @@ struct Sim {
     if (h || dot == std::string::npos) return h;
     return find(n.erase(at, dot - at));  // sv2v adds unnamed blocks of its own
   }
-  bool flip(const std::string &reg, int bit, int) {
+  bool flip(const std::string &reg, int bit, int, int value = -1) {  // or set it to value
     vpiHandle h = find("TOP.ibex_harness." + reg);
     if (!h) return false;
     if (vpi_get(vpiType, h) == vpiMemory) {  // sv2v joins the words of an array, word 0 on top
@@ -81,7 +86,7 @@ struct Sim {
     vpi_get_value(h, &v);
     std::vector<s_vpi_vecval> w((size + 31) / 32);
     for (size_t i = 0; i < w.size(); i++) { w[i].aval = v.value.vector[i].aval; w[i].bval = 0; }
-    w[bit / 32].aval ^= 1u << (bit % 32);
+    if ((int)(w[bit / 32].aval >> (bit % 32) & 1) != value) w[bit / 32].aval ^= 1u << (bit % 32);
     v.value.vector = w.data();
     vpi_put_value(h, &v, nullptr, vpiNoDelay);
     vpi_release_handle(h);
@@ -108,10 +113,10 @@ struct Sim {
   void restart() { memset(s, 0, sizeof s); }
   void eval(int) { gates_eval(in, s, out); }
   void clock(W run) { gates_clock(in, s, run); }  // bit l is 0 while run l is in reset
-  bool flip(const std::string &reg, int bit, int lane) {
+  bool flip(const std::string &reg, int bit, int lane, int value = -1) {  // or set it to value
     auto i = index.find({reg, bit});
     if (i == index.end()) return false;
-    s[i->second] ^= (W)1 << lane;
+    if ((int)(s[i->second] >> lane & 1) != value) s[i->second] ^= (W)1 << lane;
     return true;
   }
   void settle() { gates_reset(s); }
@@ -250,9 +255,12 @@ int main(int argc, char **argv) {
   fclose(f);
 
   if (cmd == "resume") {
-    if (argc < 6) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
-    std::string last = argc > 6 ? argv[6] : "";
-    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]) != 0}, last == "golden", last == "full");
+    if (argc < 11) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
+    std::string in = argv[2];
+    std::ifstream list(in.replace(in.size() - 3, 3, "in"));  // only for programs with a twin path
+    if (list) list >> largest;
+    for (uint32_t x; list >> x;) inputs.push_back(x);
+    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoi(argv[7]), atoi(argv[8]) != 0, atoi(argv[9])}, argv[10]);
   }
 
   // Fault-free run. states[c] and hosts[c] hold the situation after cycle c.

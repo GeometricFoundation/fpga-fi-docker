@@ -49,20 +49,41 @@ def sources():
     return [str(f) for f in files] + [str(HERE / "harness.sv")]
 
 
+LARGEST = {"crc": 2**32 - 1, "matrix": 65535, "sort": 1000002}  # input allowed
+
+
+def inputs(program):
+    """The inputs of the programs, which main.c and resume.c compute on their own."""
+    x, out = {"crc": 1, "matrix": 2, "sort": 3}[program], []
+    for _ in range({"crc": 16, "matrix": 72, "sort": 24}[program]):
+        x = (x * 1664525 + 1013904223) % 2**32
+        out.append(x)
+    if program == "matrix":  # one matrix, then the other
+        return [v >> 16 for v in out[::2] + out[1::2]]
+    return [v % 1000003 for v in out] if program == "sort" else out
+
+
 def programs():
-    for p, source, name in [(p, *x) for p in PROGRAMS for x in (("main.c", p), ("resume.c", f"{p}-resume"))]:
+    for p in PROGRAMS:
+        (BUILD / f"{p}-paths.in").write_text("\n".join(map(str, [LARGEST[p], *inputs(p)])) + "\n", encoding="utf-8")
+    for p, source, name in [(p, *x) for p in PROGRAMS for x in (
+            ("main.c", p), ("resume.c", f"{p}-resume"), ("resume.c", f"{p}-backup"),
+            ("paths.c", f"{p}-paths"))]:
         elf, img = BUILD / f"{name}.elf", BUILD / f"{name}.bin"
         call("riscv64-unknown-elf-gcc", "-march=rv32imc_zicsr", "-mabi=ilp32", "-Os", "-Wall", "-ffreestanding",
-             "-nostdlib", "-static", "-Wl,--build-id=none", f"-D{p.upper()}", "-T", HERE / "programs/link.ld",
+             "-nostdlib", "-static", "-Wl,--build-id=none", f"-D{p.upper()}", f"-D{name.split('-')[-1].upper()}", "-T", HERE / "programs/link.ld",
              HERE / "programs/start.S", HERE / "programs" / source, "-o", elf)
         call("riscv64-unknown-elf-objcopy", "-O", "binary", elf, img)
         print(name, img.stat().st_size, "bytes")
+        if name.endswith("-paths") and img.stat().st_size > 3584:  # must fit in half of the memory, with 512 bytes of stack
+            raise SystemExit(f"{name} is too large")
 
 
 FF = {"$_DFF_P_": None, "$_DFF_PN0_": 0, "$_DFF_PN1_": 1}  # type: reset value
 # Same order as the enums in driver.cpp
 INPUTS = [("instr_rvalid_i", 1), ("instr_err_i", 1), ("instr_rdata_i", 32),
-          ("data_rvalid_i", 1), ("data_err_i", 1), ("data_rdata_i", 32)]
+          ("data_rvalid_i", 1), ("data_err_i", 1), ("data_rdata_i", 32),
+          ("instr_flip_i", 39), ("data_flip_i", 39), ("correct_i", 1)]
 OUTPUTS = [("instr_req_o", 1), ("data_req_o", 1), ("data_we_o", 1), ("alert_minor_o", 1), ("alert_internal_o", 1),
            ("alert_bus_o", 1), ("data_be_o", 4), ("instr_addr_o", 32), ("data_addr_o", 32), ("data_wdata_o", 32)]
 

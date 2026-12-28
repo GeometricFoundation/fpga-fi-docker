@@ -10,6 +10,9 @@ module ibex_harness (
   input  logic        data_rvalid_i,
   input  logic        data_err_i,
   input  logic [31:0] data_rdata_i,
+  input  logic [38:0] instr_flip_i,  // bits of the stored word, code included, that are wrong
+  input  logic [38:0] data_flip_i,
+  input  logic        correct_i,     // the memory corrects single errors before it answers
   output logic        instr_req_o,
   output logic [31:0] instr_addr_o,
   output logic        data_req_o,
@@ -21,10 +24,10 @@ module ibex_harness (
   output logic        alert_internal_o,
   output logic        alert_bus_o
 );
-  // The memory returns correct integrity bits.
+  // The memory returns correct integrity bits, unless a fault has hit the word.
   logic [38:0] instr_enc, data_enc;
-  prim_secded_inv_39_32_enc u_instr_enc (.data_i(instr_rdata_i), .data_o(instr_enc));
-  prim_secded_inv_39_32_enc u_data_enc (.data_i(data_rdata_i), .data_o(data_enc));
+  ibex_harness_memory u_instr_mem (.word_i(instr_rdata_i), .flip_i(instr_flip_i), .correct_i, .word_o(instr_enc));
+  ibex_harness_memory u_data_mem (.word_i(data_rdata_i), .flip_i(data_flip_i), .correct_i, .word_o(data_enc));
 
   // As in OpenTitan's Earl Grey chip, but without instruction cache, memory
   // protection, bit manipulation, debug triggers and performance counters.
@@ -64,6 +67,24 @@ module ibex_harness (
     .instr_req_shadow_o(), .instr_addr_shadow_o(),
     .trvk_revbm_req_shadow_o(), .trvk_revbm_addr_shadow_o()
   );
+endmodule
+
+// One read from a memory that stores each word with OpenTitan's 39-bit code. A
+// double error cannot be corrected and is passed on, for Ibex to detect.
+module ibex_harness_memory (
+  input  logic [31:0] word_i,
+  input  logic [38:0] flip_i,
+  input  logic        correct_i,
+  output logic [38:0] word_o
+);
+  logic [38:0] stored, clean, fixed;
+  logic [31:0] data;
+  logic [1:0]  err;
+  prim_secded_inv_39_32_enc u_enc (.data_i(word_i), .data_o(clean));
+  assign stored = clean ^ flip_i;
+  prim_secded_inv_39_32_dec u_dec (.data_i(stored), .data_o(data), .syndrome_o(), .err_o(err));
+  prim_secded_inv_39_32_enc u_fix (.data_i(data), .data_o(fixed));
+  assign word_o = (correct_i && err[0]) ? fixed : stored;
 endmodule
 
 // The clock is never stopped: the programs do not sleep.
