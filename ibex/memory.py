@@ -215,11 +215,13 @@ def memory(a):
                             "words": {"program": size, "data": sum(w % 2048 >= size for w in read)},
                             "cycles": int(resume_golden(program, SYSTEMS[system])[0]["cycles"]),
                             "outcomes": dict(sorted(Counter(map(result, out)).items())),
+                            # Part of the wrong ones: nothing wrong got out, but the system never came to an end.
+                            "hung_without_wrong_value": sum(o[0] == "hang" and not o[2] and not o[1] for o in out),
                             "restarts": dict(sorted(Counter(str(o[1]) for o in out).items())),
                             "extra_cycles": {"median": extra[len(extra) // 2], "max": extra[-1]} if extra else {}})
             v = results[-1]
             print(f"\n{program}, {kind}, {system}: {v['cycles']} cycles, words {v['words']}\n  {v['outcomes']}\n"
-                  f"  restarts {v['restarts']}, extra cycles {v['extra_cycles']}", flush=True)
+                  f"  restarts {v['restarts']}, extra cycles {v['extra_cycles']}, hung {v['hung_without_wrong_value']}", flush=True)
             if SYSTEMS[system][4] >= 3 and kind not in SOURCES:  # the few that still go wrong, to look at them
                 for f, o in [x for x in zip(faults, out) if "wrong" in result(x[1]) and "no wrong" not in result(x[1])][:5]:
                     print("  wrong:", f, o, flush=True)
