@@ -1,0 +1,318 @@
+{
+  "schema": "fpga-fi-summary/v3",
+  "data_origin": "simulation",
+  "results": [
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "none",
+        "fault_model": "sbu",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 12546,
+      "injected": 12546,
+      "exhaustive": true,
+      "storage_bits": 51,
+      "outcomes": {
+        "masked": 1331,
+        "latent": 5105,
+        "detected_safe": 0,
+        "detected_failure": 0,
+        "silent_failure": 6110
+      },
+      "silent_failure_rate": 0.48700781,
+      "silent_failure_interval": [
+        0.48700781,
+        0.48700781
+      ],
+      "detection_coverage": 0.0,
+      "sensitive_bits": 24.8374,
+      "verdict": "FAILED"
+    },
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "parity",
+        "fault_model": "sbu",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 15498,
+      "injected": 15498,
+      "exhaustive": true,
+      "storage_bits": 63,
+      "outcomes": {
+        "masked": 0,
+        "latent": 63,
+        "detected_safe": 9325,
+        "detected_failure": 6110,
+        "silent_failure": 0
+      },
+      "silent_failure_rate": 0.0,
+      "silent_failure_interval": [
+        0.0,
+        0.0
+      ],
+      "detection_coverage": 0.99593496,
+      "sensitive_bits": 0.0,
+      "verdict": "PASSED"
+    },
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "tmr",
+        "fault_model": "sbu",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 37638,
+      "injected": 37638,
+      "exhaustive": true,
+      "storage_bits": 153,
+      "outcomes": {
+        "masked": 0,
+        "latent": 153,
+        "detected_safe": 37485,
+        "detected_failure": 0,
+        "silent_failure": 0
+      },
+      "silent_failure_rate": 0.0,
+      "silent_failure_interval": [
+        0.0,
+        0.0
+      ],
+      "detection_coverage": 0.99593496,
+      "sensitive_bits": 0.0,
+      "verdict": "PASSED"
+    },
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "lockstep",
+        "fault_model": "sbu",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 25092,
+      "injected": 25092,
+      "exhaustive": true,
+      "storage_bits": 102,
+      "outcomes": {
+        "masked": 2662,
+        "latent": 10210,
+        "detected_safe": 6110,
+        "detected_failure": 6110,
+        "silent_failure": 0
+      },
+      "silent_failure_rate": 0.0,
+      "silent_failure_interval": [
+        0.0,
+        0.0
+      ],
+      "detection_coverage": 0.54480606,
+      "sensitive_bits": 0.0,
+      "verdict": "PASSED"
+    },
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "none",
+        "fault_model": "mbu2",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 12300,
+      "injected": 12300,
+      "exhaustive": true,
+      "storage_bits": 51,
+      "outcomes": {
+        "masked": 758,
+        "latent": 4509,
+        "detected_safe": 0,
+        "detected_failure": 0,
+        "silent_failure": 7033
+      },
+      "silent_failure_rate": 0.57178862,
+      "silent_failure_interval": [
+        0.57178862,
+        0.57178862
+      ],
+      "detection_coverage": 0.0,
+      "sensitive_bits": 29.1612,
+      "verdict": "FAILED"
+    },
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "parity",
+        "fault_model": "mbu2",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 15252,
+      "injected": 15252,
+      "exhaustive": true,
+      "storage_bits": 63,
+      "outcomes": {
+        "masked": 738,
+        "latent": 3923,
+        "detected_safe": 3558,
+        "detected_failure": 2077,
+        "silent_failure": 4956
+      },
+      "silent_failure_rate": 0.32494099,
+      "silent_failure_interval": [
+        0.32494099,
+        0.32494099
+      ],
+      "detection_coverage": 0.38824583,
+      "sensitive_bits": 20.4713,
+      "verdict": "FAILED"
+    },
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "tmr",
+        "fault_model": "mbu2",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 37392,
+      "injected": 37392,
+      "exhaustive": true,
+      "storage_bits": 153,
+      "outcomes": {
+        "masked": 0,
+        "latent": 152,
+        "detected_safe": 37240,
+        "detected_failure": 0,
+        "silent_failure": 0
+      },
+      "silent_failure_rate": 0.0,
+      "silent_failure_interval": [
+        0.0,
+        0.0
+      ],
+      "detection_coverage": 0.99593496,
+      "sensitive_bits": 0.0,
+      "verdict": "PASSED"
+    },
+    {
+      "schema": "fpga-fi-result/v3",
+      "data_origin": "simulation",
+      "tool_version": "3.0.0",
+      "config": {
+        "protection": "lockstep",
+        "fault_model": "mbu2",
+        "faults": 0,
+        "cycles": 256,
+        "seed": 42,
+        "confidence": 0.95,
+        "max_silent_rate": 0.01
+      },
+      "workload_sha256": "dd6b63c12d4a87db379ff4c62a784d5e7a3780d380dad025086cb9a8a3be910e",
+      "sources_sha256": {
+        "fi_sim/campaign.py": "79728d08bcbee1b55aea898ced0fb1337799792a42ea3ad756ce19f8c3ee73d4",
+        "fi_sim/model.py": "f8f7ce26e945dfddaaa071e9bcab842c95c272c7d825c954cf4af8c7cbca098e",
+        "fi_sim/stats.py": "a3a88538488170f7a62d76516c2b464a4ced3ab766e3c1985323e726615edd21"
+      },
+      "fault_space": 24846,
+      "injected": 24846,
+      "exhaustive": true,
+      "storage_bits": 102,
+      "outcomes": {
+        "masked": 1516,
+        "latent": 9202,
+        "detected_safe": 7095,
+        "detected_failure": 7033,
+        "silent_failure": 0
+      },
+      "silent_failure_rate": 0.0,
+      "silent_failure_interval": [
+        0.0,
+        0.0
+      ],
+      "detection_coverage": 0.60557222,
+      "sensitive_bits": 0.0,
+      "verdict": "PASSED"
+    }
+  ]
+}
