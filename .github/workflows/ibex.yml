@@ -82,18 +82,24 @@ jobs:
           - memory-crosscheck matrix 2 2
           - memory-crosscheck sort 1 2
           - memory-crosscheck sort 2 2
-          - memory crc 1 4
-          - memory crc 2 4
-          - memory crc 3 4
-          - memory crc 4 4
-          - memory matrix 1 4
-          - memory matrix 2 4
-          - memory matrix 3 4
-          - memory matrix 4 4
-          - memory sort 1 4
-          - memory sort 2 4
-          - memory sort 3 4
-          - memory sort 4 4
+          - memory crc 1 6
+          - memory crc 2 6
+          - memory crc 3 6
+          - memory crc 4 6
+          - memory crc 5 6
+          - memory crc 6 6
+          - memory matrix 1 6
+          - memory matrix 2 6
+          - memory matrix 3 6
+          - memory matrix 4 6
+          - memory matrix 5 6
+          - memory matrix 6 6
+          - memory sort 1 6
+          - memory sort 2 6
+          - memory sort 3 6
+          - memory sort 4 6
+          - memory sort 5 6
+          - memory sort 6 6
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     defaults:
