@@ -49,6 +49,10 @@ A further series puts the faults in the memory, its addresses and the inputs, an
 
 The [`results` branch](https://github.com/GeometricFoundation/fpga-fi-docker/tree/results) keeps the full result files of every checked run on `main`, with commit, run and SHA-256 digests.
 
+## A different subject: the invariant corridor
+
+[`corridor/`](corridor/README.md) simulates again the Level 3.3 invariant corridor of [Medesani and Macdonald](https://doi.org/10.5281/zenodo.18822553), a range of allowed values that narrows under strain. Of nine published statements tested, four are confirmed, one of them under two conditions, and five are not reproduced; the page gives the likely reasons. It also has a verifier for the recorded runs that checks what the [specification](https://doi.org/10.5281/zenodo.18878200) asks for.
+
 ## How it is checked
 
 - `fi_sim/model.py` and `rtl/plic_ft.v` describe the same controller. CI runs 2,000 sampled faults for each of the 8 campaigns on both and requires identical outcomes.
@@ -56,7 +60,7 @@ The [`results` branch](https://github.com/GeometricFoundation/fpga-fi-docker/tre
 
 ## Limits
 
-These apply to the controller in `rtl/`; the OpenTitan and Ibex pages list their own.
+These apply to the controller in `rtl/`; the other pages list their own.
 
 - Only register faults are modelled. Configuration memory, combinational logic, clocks, the voter and the alarm logic are assumed fault-free.
 - The controller was written for this project and has a simplified register interface: it is not a compliant PLIC.

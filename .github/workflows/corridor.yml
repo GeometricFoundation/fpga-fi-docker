@@ -1,0 +1,43 @@
+name: Corridor
+on:
+  push:
+    paths: ["corridor/**", ".github/workflows/corridor.yml"]
+  pull_request:
+    paths: ["corridor/**", ".github/workflows/corridor.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  corridor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-cryptography
+      - name: Simulate the corridor
+        run: time /usr/bin/python3 corridor/corridor.py --expect corridor/expected.json
+      - name: Compare the verifiers
+        if: always()
+        run: time /usr/bin/python3 corridor/verifier.py compare --expect corridor/expected.json
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: corridor
+          path: results/
+  archive:
+    needs: corridor
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: corridor
+          path: results
+      - name: Add the results to the permanent archive
+        run: bash .github/archive.sh corridor
