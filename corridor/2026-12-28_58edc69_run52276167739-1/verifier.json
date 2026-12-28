@@ -1,0 +1,123 @@
+{
+  "schema": "corridor-verifier/v1",
+  "data_origin": "simulation",
+  "published_sha256": "3f3e88d472ba5f9030ac71e4e51d8b6d3081fc1f30e0736d18bd2efc94e740f1",
+  "results": {
+    "cases": 22,
+    "published script agrees with the specification": 5,
+    "this verifier agrees": 22,
+    "published paths with a backslash": 8,
+    "table": {
+      "honest": {
+        "specification": "PASS",
+        "published script": "PASS",
+        "this verifier": "PASS"
+      },
+      "forbidden update, LOCK in time": {
+        "specification": "PASS",
+        "published script": "UNAUTHORIZED_UPDATE",
+        "this verifier": "PASS"
+      },
+      "forbidden update, no LOCK": {
+        "specification": "FAIL",
+        "published script": "UNAUTHORIZED_UPDATE",
+        "this verifier": "LOCK_MISSING"
+      },
+      "forbidden update, LOCK too late": {
+        "specification": "FAIL",
+        "published script": "UNAUTHORIZED_UPDATE",
+        "this verifier": "LOCK_LATE"
+      },
+      "update after LOCK": {
+        "specification": "FAIL",
+        "published script": "POST_LOCK_UPDATE",
+        "this verifier": "POST_LOCK_UPDATE"
+      },
+      "no AUTHORIZE at all": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "LOCK_MISSING"
+      },
+      "AUTHORIZE after the update": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "LOCK_LATE"
+      },
+      "AUTHORIZE for something else": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "LOCK_MISSING"
+      },
+      "role without this permission": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "LOCK_MISSING"
+      },
+      "policy expired": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "LOCK_MISSING"
+      },
+      "permission withdrawn before the update": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "LOCK_MISSING"
+      },
+      "manifest lists no files": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SCHEMA"
+      },
+      "manifest does not list the trace": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SCHEMA"
+      },
+      "forged: value changed": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SIGNATURE"
+      },
+      "forged: event removed": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SIGNATURE"
+      },
+      "forged: two events swapped": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SIGNATURE"
+      },
+      "forged: end cut off": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SIGNATURE"
+      },
+      "signed bundle: event removed": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "HASH_CHAIN"
+      },
+      "signed bundle: event signature changed": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "EVENT_SIGNATURE"
+      },
+      "forged: all signed again with another key": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SIGNATURE"
+      },
+      "value changed, manifest left as it was": {
+        "specification": "FAIL",
+        "published script": "ARTIFACT_HASH_MISMATCH",
+        "this verifier": "ARTIFACT_HASH_MISMATCH"
+      },
+      "published example_pass_bundle": {
+        "specification": "FAIL",
+        "published script": "PASS",
+        "this verifier": "MANIFEST_SCHEMA"
+      }
+    }
+  }
+}

@@ -1,0 +1,392 @@
+{
+  "schema": "corridor/v1",
+  "data_origin": "simulation",
+  "results": {
+    "envelope": {
+      "as published": {
+        "exact frequency": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 12,
+          "back to 90% of the full width": 2,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 2,
+            "weak": 10
+          },
+          "smallest width, Hz": 0.2,
+          "longest time below 0.5 Hz, s": 195.5,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.09,
+          "samples under the published envelope, %": 98.2
+        },
+        "meter with 1 mHz steps": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 12,
+          "back to 90% of the full width": 36,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 2,
+            "weak": 10
+          },
+          "smallest width, Hz": 0.2,
+          "longest time below 0.5 Hz, s": 161.9,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.09,
+          "samples under the published envelope, %": 49.2
+        },
+        "small load noise": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 12,
+          "back to 90% of the full width": 0,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 2,
+            "weak": 10
+          },
+          "smallest width, Hz": 0.2,
+          "longest time below 0.5 Hz, s": 196.1,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.11,
+          "samples under the published envelope, %": 99.5
+        }
+      },
+      "as published, with the hysteresis of A.3": {
+        "exact frequency": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 4,
+          "back to 90% of the full width": 36,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 0,
+            "weak": 4
+          },
+          "smallest width, Hz": 0.2,
+          "longest time below 0.5 Hz, s": 44.5,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.09,
+          "samples under the published envelope, %": 8.9
+        },
+        "meter with 1 mHz steps": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 4,
+          "back to 90% of the full width": 36,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 0,
+            "weak": 4
+          },
+          "smallest width, Hz": 0.2,
+          "longest time below 0.5 Hz, s": 44.9,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.09,
+          "samples under the published envelope, %": 9.0
+        },
+        "small load noise": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 4,
+          "back to 90% of the full width": 36,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 0,
+            "weak": 4
+          },
+          "smallest width, Hz": 0.2,
+          "longest time below 0.5 Hz, s": 45.2,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.09,
+          "samples under the published envelope, %": 8.9
+        }
+      },
+      "level form": {
+        "exact frequency": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 0,
+          "back to 90% of the full width": 36,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 0,
+            "weak": 0
+          },
+          "smallest width, Hz": 1.614,
+          "longest time below 0.5 Hz, s": 0.0,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.07,
+          "samples under the published envelope, %": 0.0
+        },
+        "meter with 1 mHz steps": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 0,
+          "back to 90% of the full width": 36,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 0,
+            "weak": 0
+          },
+          "smallest width, Hz": 1.614,
+          "longest time below 0.5 Hz, s": 0.0,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.07,
+          "samples under the published envelope, %": 0.0
+        },
+        "small load noise": {
+          "runs": 36,
+          "narrower than 0.5 Hz for 5 s": 0,
+          "back to 90% of the full width": 36,
+          "never below 0.2 Hz": 36,
+          "narrower than 0.5 Hz for 5 s, by grid": {
+            "stiff": 0,
+            "medium": 0,
+            "weak": 0
+          },
+          "smallest width, Hz": 1.614,
+          "longest time below 0.5 Hz, s": 0.0,
+          "centre, mean Hz": 59.992,
+          "samples outside the corridor, %": 0.07,
+          "samples under the published envelope, %": 0.0
+        }
+      }
+    },
+    "recovery": {
+      "seconds to 63% of the way": 11.4,
+      "seconds to 90% of the way": 16.2,
+      "time constant of the smoothing alone, s": 0.95
+    },
+    "hysteresis": {
+      "no hysteresis, no noise": {
+        "changes": 36,
+        "narrowest width, Hz": 0.215
+      },
+      "no hysteresis, noise 0.02": {
+        "changes": 16837,
+        "narrowest width, Hz": 0.342
+      },
+      "hysteresis, noise 0.02": {
+        "changes": 42,
+        "narrowest width, Hz": 0.479
+      }
+    },
+    "basin": {
+      "pairs of thresholds": 494,
+      "episodes below 0.5 Hz": 12,
+      "episodes outside 58-62 Hz": 2,
+      "pairs with an error, as defined in A.2.2": 0,
+      "errors if 5 s is taken as the truth": {
+        "1.0": 0,
+        "1.5": 0,
+        "2.0": 0,
+        "2.5": 0,
+        "3.0": 0,
+        "3.5": 0,
+        "4.0": 0,
+        "4.5": 0,
+        "5.0": 0,
+        "5.5": 0,
+        "6.0": 0,
+        "6.5": 0,
+        "7.0": 0,
+        "7.5": 0,
+        "8.0": 0,
+        "8.5": 0,
+        "9.0": 0,
+        "9.5": 0,
+        "10.0": 0
+      }
+    },
+    "latency": {
+      "L, at rest, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "L, under stress, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "U, at rest, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "U, under stress, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "c, at rest, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "c, under stress, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.051,
+        "largest, s": 0.1
+      },
+      "w, at rest, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "w, under stress, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.048,
+        "largest, s": 0.1
+      },
+      "kc, at rest, monitor first": {
+        "detected, %": 0.0
+      },
+      "kc, under stress, monitor first": {
+        "detected, %": 100.0,
+        "mean, s": 0.149,
+        "largest, s": 0.2
+      },
+      "L, put back after 0.05 s, at rest, monitor first": {
+        "detected, %": 46.9,
+        "mean, s": 0.024,
+        "largest, s": 0.05
+      },
+      "L, put back after 0.05 s, under stress, monitor first": {
+        "detected, %": 52.6,
+        "mean, s": 0.025,
+        "largest, s": 0.05
+      },
+      "L, at rest, update first": {
+        "detected, %": 0.0
+      },
+      "L, under stress, update first": {
+        "detected, %": 0.0
+      },
+      "U, at rest, update first": {
+        "detected, %": 0.0
+      },
+      "U, under stress, update first": {
+        "detected, %": 0.0
+      },
+      "c, at rest, update first": {
+        "detected, %": 100.0,
+        "mean, s": 0.049,
+        "largest, s": 0.1
+      },
+      "c, under stress, update first": {
+        "detected, %": 100.0,
+        "mean, s": 0.051,
+        "largest, s": 0.1
+      },
+      "w, at rest, update first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "w, under stress, update first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "kc, at rest, update first": {
+        "detected, %": 0.0
+      },
+      "kc, under stress, update first": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "L, put back after 0.05 s, at rest, update first": {
+        "detected, %": 0.0
+      },
+      "L, put back after 0.05 s, under stress, update first": {
+        "detected, %": 0.0
+      },
+      "L, at rest, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.051,
+        "largest, s": 0.1
+      },
+      "L, under stress, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "U, at rest, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "U, under stress, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.049,
+        "largest, s": 0.1
+      },
+      "c, at rest, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.049,
+        "largest, s": 0.1
+      },
+      "c, under stress, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.049,
+        "largest, s": 0.1
+      },
+      "w, at rest, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.049,
+        "largest, s": 0.1
+      },
+      "w, under stress, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "kc, at rest, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.051,
+        "largest, s": 0.1
+      },
+      "kc, under stress, monitor first, parameters compared too": {
+        "detected, %": 100.0,
+        "mean, s": 0.05,
+        "largest, s": 0.1
+      },
+      "L, put back after 0.05 s, at rest, monitor first, parameters compared too": {
+        "detected, %": 50.1,
+        "mean, s": 0.025,
+        "largest, s": 0.05
+      },
+      "L, put back after 0.05 s, under stress, monitor first, parameters compared too": {
+        "detected, %": 49.3,
+        "mean, s": 0.025,
+        "largest, s": 0.05
+      }
+    },
+    "binding": {
+      "checked when it is asked for": {
+        "applied": 100000,
+        "applied without permission": 4347
+      },
+      "checked 100 ms before the effect": {
+        "applied": 96554,
+        "applied without permission": 846
+      },
+      "checked 10 ms before the effect": {
+        "applied": 95750,
+        "applied without permission": 92
+      },
+      "checked 1 ms before the effect": {
+        "applied": 95555,
+        "applied without permission": 7
+      },
+      "checked and applied in one step": {
+        "applied": 95723,
+        "applied without permission": 0
+      }
+    }
+  }
+}
