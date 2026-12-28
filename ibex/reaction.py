@@ -20,9 +20,10 @@ import run as base  # noqa: E402
 from run import CORE, DRIVER, FAILURES, SHADOW, driver, golden, group, ibex, outcome, registers, share  # noqa: E402
 
 TWIN = SHADOW + "u_shadow_core."
-# name: (react to alerts, cycles a store is held, reload the memory, code of the memory, guard, torus), see reaction.h
-POLICIES = {"alerts ignored": (0, 0, 0, 0, 0, 0), "restart, hold 0": (1, 0, 0, 0, 0, 0), "restart, hold 1": (1, 1, 0, 0, 0, 0),
-            "restart, hold 2": (1, 2, 0, 0, 0, 0), "restart from scratch, hold 2": (1, 2, 1, 0, 0, 0)}
+# name: (react to alerts, cycles a store is held, reload the memory, code of the memory, guard, torus, copies of the arbiter), see reaction.h
+POLICIES = {"alerts ignored": (0, 0, 0, 0, 0, 0, 1), "restart, hold 0": (1, 0, 0, 0, 0, 0, 1),
+            "restart, hold 1": (1, 1, 0, 0, 0, 0, 1), "restart, hold 2": (1, 2, 0, 0, 0, 0, 1),
+            "restart from scratch, hold 2": (1, 2, 1, 0, 0, 0, 1)}
 
 
 def spread(faults, line, *args, exe=DRIVER):
@@ -125,7 +126,7 @@ def binary(program, policy):
 
 
 def resume(program, policy, faults, full=False, exe=DRIVER):
-    """policy: a name in POLICIES or its six numbers. Returns, for each fault,
+    """policy: a name in POLICIES or its seven numbers. Returns, for each fault,
     [end, restarts, wrong value sent out, final outputs right, extra cycles, trace]"""
     out = spread(faults, lambda f: (f[0], "{} {} {}".format(*f)), "resume", binary(program, policy),
                  *map(str, POLICIES.get(policy, policy)), "full" if full else "fast", exe=exe)

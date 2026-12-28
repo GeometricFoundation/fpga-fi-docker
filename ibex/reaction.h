@@ -66,6 +66,15 @@
 // A restore copies and counts too: 2,048 cycles for each copy that is tried.
 // With one processor each ring is half of the memory, with two a whole memory.
 //
+// Everything outside the processors is called the arbiter here. With 1 copy its registers and
+// decisions are taken as they are. With 3 copies
+// - every register exists three times, and each copy has 64 parity bits, one for each column of its
+//   registers. In every cycle a copy that does not fit its parity is left out, the others vote bit by
+//   bit, and all three take over the result. If no copy fits, the system starts again from the image;
+// - three judges take every decision. "Go on" needs all of them. A judge that is alone against the two
+//   others twice is excluded, so one that always says no cannot stop the system either.
+// Each output goes out three times: whoever receives it has to vote.
+//
 // "register" can be two names joined by +, the second flipped one cycle later.
 // Faults can also hit the memory: "register" is then ram:WORD:MASK, the wrong
 // bits of a stored word in hexadecimal, and "bit" is not used; ram+backup:WORD:MASK
@@ -81,6 +90,9 @@
 // ram2:WORD:MASK:WORD:MASK hits two words, total:RING:WALKER:BIT the total that a walker expects, and
 // blind:WALKER:WORD:MASK a word of the memory while that walker always says "closed".
 // buffer:PATH:WORD:MASK hits a confirmed input on its way to one path.
+// arbiter:COPIES:FIELD:BIT:HOW hits a register of the arbiter in the copies of the bit set COPIES, once
+// (HOW 0) or stuck at 0 (2) or 1 (3) for good; mode "arbiter" lists the fields. judge:COPIES:SAYS:WORD:MASK
+// makes judges say yes (1) or no (0) for ever, and hits a word of the memory if MASK is not 0.
 //
 // Code 0 is a memory without check bits; with 1 every word is stored with its 7 check bits (32 to
 // 38), which Ibex checks; with 2 the memory also corrects single errors.
@@ -92,7 +104,7 @@ static const int ASKS = 3;
 static std::vector<uint32_t> inputs;  // what the sources send, and the largest value allowed, from PROGRAM.in
 static uint32_t largest = ~0u;
 static const int RESET = 4, MAX_RESTARTS = 3, EVERY = 64;
-struct Reaction { bool react; int hold, cold, code, guard; bool torus; };
+struct Reaction { bool react; int hold, cold, code, guard; bool torus; int copies; };
 struct Waiting { int cycle; uint32_t address, value, be, old; uint64_t old_bad; int bank; };
 
 static uint64_t covers(uint32_t be) {  // stored bits that a store writes anew
@@ -124,7 +136,7 @@ struct Unit {  // one system: a processor with its memory, or two that take turn
   uint64_t iflip = 0, dflip = 0;                    // wrong bits in them
   int reset = 0, restarts = 0, finish = -1;
   uint32_t stage = 0, first = 0;                    // stage of the backup, stage reached by the first path
-  int since = 0, tries = 0;                         // start of this stage, restarts from this backup
+  int since = 0, tries = 0, attempts = 0;           // start of this stage, restarts from this backup, and in all
   std::map<uint32_t, uint32_t> latch;               // values that wait for the twin path
   std::map<uint32_t, uint32_t> agreed;              // guard 3: values that wait for the end of the stage
   Bank bank[2]; int turn = 0;                       // the second is for the twin, if it has a processor of its own
@@ -135,7 +147,7 @@ struct Unit {  // one system: a processor with its memory, or two that take turn
   bool renew = false;                               // guard 3: a path has ended its turn
   bool given = false, refused = false; int asked = 0;  // the inputs are here; they could not be confirmed
   struct { unsigned who = 0; uint32_t word = 0, mask = 0; bool valid = false; int times = 0; bool wire = false, old = false; } source;
-  uint32_t wrong[2] = {0, 0};                       // wrong bits of that word, as given to each path
+  std::vector<uint32_t> confirmed[2];               // the inputs, as given to each path
   struct { int path = 0; uint32_t word = 0; uint64_t mask = 0; } buffer;  // wrong bits on the way to one path
   bool escaped = false;  // a wrong value reached the outside world
   std::vector<uint32_t> port = std::vector<uint32_t>(PORTS); uint64_t written = 0;
@@ -144,6 +156,9 @@ struct Unit {  // one system: a processor with its memory, or two that take turn
   int round = 0;                                    // first cycle of their round
   uint64_t sum[2][2] = {};                          // wrong bits in the totals of each ring, for each walker
   int blind = 0;                                    // walkers that always say "closed"
+  struct { unsigned copies = 0, field = 0, bit = 0, how = 0; } arbiter;  // a fault in its registers
+  unsigned yes = 0, no = 0; bool touched = false;   // judges that always say so; the arbiter has a fault
+  int out = 0, dissent[3] = {0, 0, 0};              // judges excluded, times each was alone against two
   uint64_t trace = FNV0;
   Bank &mem() { return bank[turn]; }
   uint64_t wrong_bits(const Bank &b, uint32_t i, uint32_t value, uint64_t errors) const {  // of a word that should hold value
@@ -197,6 +212,7 @@ struct Plant {
   }
   void boot() {
     Unit u;
+    for (auto &c : u.confirmed) c.assign(inputs.size(), 0);
     for (int i = 0; i < banks(); i++) {
       u.bank[i].ram = u.bank[i].backup = image;
       if (how.guard >= 6) u.bank[i].array = i; else u.bank[i].base = i * span();
@@ -206,6 +222,132 @@ struct Plant {
     memset(sim.in, 0, sizeof sim.in);
     sim.restart();
     for (int i = 0; i < RESET; i++) { sim.eval(0); sim.clock(0); }
+  }
+  bool ok(Unit &u, bool real) const {  // a decision of the arbiter, where "real" is the right one
+    int yes = 0, no = 0, who = 0;
+    for (int c = 0; c < (how.copies == 3 ? 3 : 1); c++) {
+      if (u.out >> c & 1) continue;
+      if ((u.yes >> c & 1) || (real && !(u.no >> c & 1))) yes++; else { no++; who = c; }
+    }
+    if (no == 1 && yes == 2 && ++u.dissent[who] == 2) u.out |= 1 << who;
+    return !no;
+  }
+  // All registers of the arbiter: f(group, value, width) returns the new value. C is control, D are held values.
+  template <class F> void registers(Unit &u, F f) const {
+    auto number = [&](auto &x, int width, int shift = 0) {
+      const uint64_t v = (uint64_t)((int64_t)x + shift) & ((1ull << width) - 1), n = f('C', v, width);
+      if (n != v) x = static_cast<typename std::decay<decltype(x)>::type>((int64_t)n - shift);
+    };
+    auto timer = [&](int &start, int width) {  // the hardware counts the cycles since then
+      const uint64_t v = (uint64_t)std::max(0, cycle - start) & ((1ull << width) - 1), n = f('C', v, width);
+      if (n != v) start = cycle - (int)n;
+    };
+    auto entry = [&](std::map<uint32_t, uint32_t> &m, uint32_t i) {
+      auto e = m.find(i);
+      const bool there = e != m.end(), stays = f('D', there, 1);
+      const uint32_t v = there ? e->second : 0, n = f('D', v, 32);
+      if (stays && (!there || n != v)) m[i] = n;
+      if (!stays && there) m.erase(i);
+    };
+    number(u.stage, 8); number(u.first, 8); number(u.turn, 1); number(u.renew, 1); number(u.reset, 12);
+    number(u.tries, 2); number(u.attempts, 3); number(u.given, 1); timer(u.since, 16);
+    bool done = u.finish >= 0, was = done;
+    number(done, 1);
+    if (done != was) u.finish = done ? cycle : -1;
+    if (how.torus) {
+      timer(u.round, 12);
+      bool wait = u.pending.cycle >= 0, end = u.pending.address == FINISHED;
+      const bool wait0 = wait, end0 = end;
+      number(wait, 1); number(end, 1);
+      if (wait != wait0) u.pending.cycle = wait ? cycle : -1;
+      if (end != end0) u.pending.address = end ? FINISHED : MIRROR_STAGE;
+    }
+    if (how.guard >= 6) {
+      number(u.excluded, 2, 1); number(u.spare, 2, 1); number(u.alerts[0], 2); number(u.alerts[1], 2);
+      number(u.bank[0].array, 2); number(u.bank[1].array, 2);
+    }
+    if (how.copies == 3) { number(u.out, 3); for (int &d : u.dissent) number(d, 2); }
+    for (auto &c : u.confirmed) for (uint32_t &x : c) x = f('D', x, 32);
+    for (uint32_t i = 0; i < LATCHES; i++) entry(u.latch, i);
+    for (uint32_t i = 0; i < PORTS; i++) entry(u.agreed, i);
+    for (uint32_t i = 0; i < PORTS; i++) {  // the outputs
+      const bool there = u.written >> i & 1, stays = f('D', there, 1);
+      const uint32_t v = u.port[i], n = f('D', v, 32);
+      if (stays == there && (n == v || !there)) continue;
+      u.port[i] = n; u.written = (u.written & ~(1ull << i)) | (uint64_t)stays << i;
+      if (gold && stays && (!(gold->written >> i & 1) || gold->port[i] != n)) u.escaped = true;
+    }
+  }
+  std::vector<uint64_t> pack(Unit &u) const {
+    std::vector<uint64_t> v;
+    registers(u, [&](char, uint64_t x, int) { v.push_back(x); return x; });
+    return v;
+  }
+  int position(const Unit &u) const {  // words that the walkers have read in this round
+    const int t = std::max(0, cycle - u.round);
+    return std::min<int>(WORDS, u.pending.cycle >= 0 ? t : t / 2);
+  }
+  void load(Unit &u, const std::vector<uint64_t> &now) {  // new register values, and what follows from them
+    const int processor = cpu(u), at = position(u), array[2] = {u.bank[0].array, u.bank[1].array};
+    const bool waited = u.pending.cycle >= 0;
+    size_t k = 0;
+    registers(u, [&](char, uint64_t, int) { return now[k++]; });
+    for (int b = 0; b < 2; b++) if (u.bank[b].array != array[b]) rewire(u, b);
+    if (how.torus)  // a walker that jumps leaves words out or counts them twice (only their data, to keep it simple)
+      for (int p = std::min(at, position(u)), end = std::max(at, position(u)); p < end; p++)
+        for (int w = 0; w < 2; w++) {
+          const uint32_t i = w ? WORDS - 1 - p : p;
+          for (int b = 0; b < 2; b++)
+            if (how.guard >= 6 || i / span() == (uint32_t)b) u.sum[b][w] ^= around({0, i % span(), u.bank[b].ram[i % span()], false});
+        }
+    if (!waited && u.pending.cycle >= 0) drop(u);
+    if (cpu(u) != processor) { u.quiet(); u.reset = std::max(u.reset, RESET); }  // the other processor starts
+  }
+  void rewire(Unit &u, int b) {  // a switch connects another memory: that of the other path, or one with nothing in it
+    Bank &k = u.bank[b]; const Bank &o = u.bank[1 - b];
+    const bool other = k.array == o.array;
+    for (uint32_t i = 0; i < WORDS; i++) {
+      const auto was = k.bad.find(i);
+      const auto there = o.bad.find(i);
+      const uint32_t now = other ? o.ram[i] : 0;
+      const uint64_t before = was == k.bad.end() ? 0 : was->second;
+      uint64_t wrong = other && there != o.bad.end() ? there->second : 0;
+      if (how.code) wrong ^= other ? how.torus ? place(0, i) ^ place(1, i) : 0 : 3ull << 32;
+      scar(k, i, (k.ram[i] ^ now) ^ before ^ wrong, false);
+      k.ram[i] = now; set_bad(k, i, wrong);
+    }
+  }
+  void scrap(Unit &u) {  // no copy of the arbiter can be trusted: everything starts again
+    drop(u);
+    for (int b = 0; b < banks(); b++) { u.bank[b].array = how.guard >= 6 ? b : 0; u.bank[b].base = how.guard >= 6 ? 0 : b * span(); }
+    u.spare = how.guard >= 7 ? 2 : -1; u.excluded = -1; u.alerts[0] = u.alerts[1] = 0;
+    u.out = u.dissent[0] = u.dissent[1] = u.dissent[2] = 0;
+    u.finish = -1; u.port.assign(PORTS, 0); u.written = 0;
+    u.attempts = 4;  // restart takes the image
+    restart(u);
+    u.attempts = 0;
+  }
+  void arbitrate(Unit &u) {  // the fault in the registers, then the vote
+    const auto &x = u.arbiter;
+    const std::vector<uint64_t> right = pack(u);
+    auto parity = [](const std::vector<uint64_t> &v) { uint64_t p = 0; for (uint64_t y : v) p ^= y; return p; };
+    std::vector<uint64_t> copy[3]; std::vector<int> good;
+    const uint64_t m = 1ull << x.bit;
+    for (int c = 0; c < (how.copies == 3 ? 3 : 1); c++) {
+      copy[c] = right;
+      uint64_t fits = parity(right);
+      if (x.copies >> c & 1) {
+        uint64_t &v = x.field < right.size() ? copy[c][x.field] : fits;
+        v = !x.how ? v ^ m : x.how == 3 ? v | m : v & ~m;
+      }
+      if (how.copies != 3 || parity(copy[c]) == fits) good.push_back(c);
+    }
+    if (good.empty() || (good.size() == 2 && copy[good[0]] != copy[good[1]])) return scrap(u);
+    std::vector<uint64_t> now = copy[good[0]];
+    if (good.size() == 3)
+      for (size_t i = 0; i < now.size(); i++)
+        now[i] = (copy[0][i] & copy[1][i]) | (copy[0][i] & copy[2][i]) | (copy[1][i] & copy[2][i]);
+    if (now != right) load(u, now);
   }
   void next_stage(Unit &u) { if (!gold && !how.torus) longest = std::max(longest, cycle - u.since); u.since = cycle; }
   static bool whole(const std::vector<Scar> &scars) {
@@ -231,7 +373,7 @@ struct Plant {
   void count(Unit &u) {  // torus: the round at the end of a stage is over
     const uint32_t a = u.pending.address;
     u.pending.cycle = -1;
-    if (!closed(u, true)) return restart(u);
+    if (!ok(u, closed(u, true))) return restart(u);
     if (a == FINISHED) { u.finish = cycle; return; }
     if (!save(u, 0)) return restart(u);
     complete(u);
@@ -257,13 +399,13 @@ struct Plant {
   bool deliver(Unit &u, size_t n) {  // waiting store n leaves; false if the system finds an error
     const Waiting &w = u.waiting[n];
     uint32_t i = (w.address - PORT) / 4;
-    if (w.address == EXCEPTION) return !how.guard;
+    if (w.address == EXCEPTION) return ok(u, !how.guard);
     if (w.address < BASE + 4 * WORDS && w.address >= BASE) return true;
-    if (!door(u, w.address)) return false;
+    if (!ok(u, door(u, w.address))) return false;
     if (w.address == STAGE) { u.first = w.value; u.renew = how.guard >= 3; return true; }
     if (w.address == CHECKPOINT || w.address == MIRROR_STAGE) {
-      if (how.guard >= 2 && (~w.value != u.stage + 1 || u.first != u.stage + 1 || !u.latch.empty())) return false;
-      if (how.guard >= 2 && gold && u.stage >= gold->stage) return false;  // both paths went on after the last stage
+      if (how.guard >= 2 && !ok(u, ~w.value == u.stage + 1 && u.first == u.stage + 1 && u.latch.empty() &&
+                                   !(gold && u.stage >= gold->stage))) return false;  // there is a last stage
       if (how.cold != 3) return true;
       if (how.torus) { u.pending = w; return true; }
       if (!save(u, n)) return false;
@@ -272,20 +414,21 @@ struct Plant {
       return true;
     }
     if (w.address == FINISHED) {
-      if (how.guard >= 2 && gold && (u.stage != gold->stage || !u.latch.empty())) return false;
+      if (how.guard >= 2 && gold && !ok(u, u.stage == gold->stage && u.latch.empty())) return false;
       if (how.torus) { u.pending = w; return true; }
       next_stage(u);
       u.finish = cycle;
       return true;
     }
     if (how.guard >= 2) {
-      if (i < LATCHES) { u.latch[i] = w.value; return w.be == 15; }
+      if (i < LATCHES) { u.latch[i] = w.value; return ok(u, w.be == 15); }
       i = (w.address - MIRROR) / 4;
       if (i >= LATCHES) return true;
       auto first = u.latch.find(i);
-      if (w.be != 15 || first == u.latch.end() || first->second != ~w.value) return false;
-      if (how.guard >= 4 && !u.stage && i >= PORTS && (i - PORTS >= inputs.size() || ~w.value != input(u, 0, i - PORTS)))
-        return false;  // not the confirmed input
+      bool equal = w.be == 15 && first != u.latch.end() && first->second == ~w.value;
+      if (how.guard >= 4 && !u.stage && i >= PORTS)  // it must be the confirmed input
+        equal = equal && i - PORTS < inputs.size() && ~w.value == input(u, 0, i - PORTS);
+      if (!ok(u, equal)) return false;
       if (i < PORTS && how.guard >= 3) u.agreed[i] = ~w.value;
       else if (i < PORTS) release(u, i, {w.cycle, w.address, ~w.value, 15, 0, 0, 0});
       u.latch.erase(i);
@@ -328,12 +471,13 @@ struct Plant {
       }
       bool agree = error.size() >= std::min<size_t>(sources, 2);
       for (uint32_t e : error) agree &= e == error[0];
-      if (!agree) continue;
-      u.given = true; u.wrong[0] = error.front(); u.wrong[1] = error.back();
+      if (!ok(u, agree) || error.empty()) continue;
+      u.given = true;
+      for (int p = 0; p < 2; p++) { u.confirmed[p] = inputs; u.confirmed[p][x.word] ^= p ? error.back() : error.front(); }
     }
     u.refused = !u.given;
   }
-  uint32_t input(const Unit &u, int path, uint32_t i) const { return inputs[i] ^ (i == u.source.word ? u.wrong[path] : 0); }
+  uint32_t input(const Unit &u, int path, uint32_t i) const { return u.confirmed[path][i]; }
   void feed(Unit &u, int path, uint32_t i) {
     if (!gold) last_input = cycle;
     if (!u.given) ask(u);
@@ -354,6 +498,20 @@ struct Plant {
       if (c > 1 || i >= inputs.size() || !m || m >= most) return false;
       if (u.given) u.buffer = {(int)c, i, m};
       return true;
+    }
+    if (sscanf(reg.c_str(), "arbiter:%u:%u:%u:%u", &c, &i, &valid, &old) == 4) {
+      std::vector<int> width;
+      registers(u, [&](char, uint64_t v, int w) { width.push_back(w); return v; });
+      if (how.copies == 3) width.push_back(64);  // the parity bits
+      if (!c || c > (how.copies == 3 ? 7u : 1u) || i >= width.size() || (int)valid >= width[i] || old > 3 || old == 1) return false;
+      u.arbiter = {c, i, valid, old}; u.touched = true;
+      arbitrate(u);
+      return true;
+    }
+    if (sscanf(reg.c_str(), "judge:%u:%u:%u:%llx", &c, &valid, &i, &m) == 4) {
+      if (!c || c > (how.copies == 3 ? 7u : 1u)) return false;
+      (valid ? u.yes : u.no) = c; u.touched = true;
+      return !m || hit(u, i, m, false);
     }
     const int cpus = how.guard >= 6 ? 2 : 1;
     if (sscanf(reg.c_str(), "address:%u:%u", &c, &i) == 2) {
@@ -427,7 +585,7 @@ struct Plant {
         bad[b][cell] = u.wrong_bits(k, cell, ram[b][cell], e == bad[b].end() ? 0 : e->second);
       }
       for (auto e = bad[b].begin(); e != bad[b].end();) e = e->second ? std::next(e) : bad[b].erase(e);
-      if (!trusted(bad[b])) return false;
+      if (!ok(u, trusted(bad[b]))) return false;
     }
     for (int b = 0; b < banks(); b++) {
       Bank &k = u.bank[b];
@@ -437,7 +595,8 @@ struct Plant {
     return true;
   }
   bool harmless(const Unit &u) const {  // no wrong bit will be read, as long as the run stays fault-free
-    if (cycle <= last_input && ((u.source.mask && !u.given) || u.wrong[0] || u.wrong[1] || u.buffer.mask)) return false;
+    if (cycle <= last_input && ((u.source.mask && !u.given) || (u.given && (u.confirmed[0] != inputs || u.confirmed[1] != inputs)) || u.buffer.mask)) return false;
+    if (u.touched) return false;
     if (u.cell.array >= 0 || !u.reg.empty() || u.wire >= 0) return false;
     for (int b = 0; b < 2; b++) {
       if (u.sum[b][0] || u.sum[b][1]) return false;
@@ -464,7 +623,7 @@ struct Plant {
     if (!get(O_WE, 1, l)) {
       const uint32_t in = (a - INPUT) / 4, twin = (a - MIRROR_INPUT) / 4;
       if (i < WORDS) fetch(u, true, i, u.drd, u.dflip);
-      else if (!door(u, a)) u.derr = 1;
+      else if (!ok(u, door(u, a))) u.derr = 1;
       else if (how.guard >= 2 && a == TURN) u.drd = banks() == 2 ? u.turn + 1 : 0;
       else if (how.guard >= 2 && in < inputs.size()) feed(u, 0, in);
       else if (how.guard >= 2 && twin < inputs.size()) feed(u, 1, twin);
@@ -517,11 +676,14 @@ struct Plant {
       for (Bank &k : u.bank) if (u.spare >= 0 && k.array == u.cell.array) { k.array = u.spare; u.spare = -1; }
     }
     // Which backups can be used, for all memories together. After four restarts, none.
-    const bool stale = how.guard >= 3 && u.restarts >= 4;
+    const bool stale = how.guard >= 3 && u.attempts >= 4;
     bool last = u.tries < 2 && !stale, before = how.guard >= 3 && !stale;
     for (Bank &k : u.bank) {
-      last &= whole(k.backup_scars) && trusted(k.backup_bad);
-      before &= &k == &u.bank[1] && banks() == 1 ? true : !k.older.empty() && whole(k.older_scars) && trusted(k.older_bad);
+      const bool fits = whole(k.backup_scars) && trusted(k.backup_bad);
+      last = last && ok(u, fits);
+      if (&k == &u.bank[1] && banks() == 1) continue;
+      const bool older = !k.older.empty() && whole(k.older_scars) && trusted(k.older_bad);
+      before = before && !k.older.empty() && ok(u, older);
     }
     int copying = 0;  // torus: cycles to copy and count, for each copy that is tried
     if (how.torus) copying = WORDS * (1 + (!last && u.tries < 2 && !stale) + (!last && !before && !stale));
@@ -549,9 +711,10 @@ struct Plant {
     u.latch.clear(); u.agreed.clear(); u.given = false; u.buffer = {}; u.first = 0; u.since = cycle + copying;
     u.reset += copying; u.round = cycle + 1 + copying; u.pending.cycle = -1;
     memset(u.sum, 0, sizeof u.sum);
-    u.restarts++;
+    u.restarts++; u.attempts++;
   }
   void step() {
+    for (Unit &u : unit) if (u.arbiter.how && u.finish < 0) arbitrate(u);  // stuck for good
     W run = ~(W)0;
     memset(sim.in, 0, sizeof sim.in);
     for (size_t l = 0; l < unit.size(); l++) {
@@ -572,16 +735,17 @@ struct Plant {
       Unit &u = unit[l];
       u.quiet();
       if (u.finish >= 0) continue;
-      if (u.pending.cycle >= 0) { if (cycle - u.round + 1 == (int)WORDS) count(u); continue; }
-      if (how.torus && cycle - u.round + 1 == 2 * (int)WORDS) {
-        if (!closed(u, false)) { restart(u); continue; }
+      if (u.pending.cycle >= 0) { if (cycle - u.round + 1 >= (int)WORDS) count(u); continue; }
+      if (how.torus && cycle - u.round + 1 >= 2 * (int)WORDS) {
+        if (!ok(u, closed(u, false))) { restart(u); continue; }
         u.round = cycle + 1;
       }
       if (u.reset) { u.reset--; continue; }
       for (uint32_t v : {get(0, O_IADDR, l), get(O_IADDR, 32, l), get(O_DADDR, 32, l), get(O_WDATA, 32, l)})
         u.trace = (u.trace ^ v) * FNV;
       const bool late = how.guard && gold && cycle - u.since > longest + longest / 4 + 100;
-      if (late || (how.react && get(O_MINOR, 3, l))) { restart(u, true); continue; }
+      const bool alert = late || (how.react && get(O_MINOR, 3, l));
+      if (!ok(u, !alert)) { restart(u, alert); continue; }
       access(u, l);
       size_t n = 0; bool good = true;
       while (good && !u.renew && u.pending.cycle < 0 && n < u.waiting.size() && u.waiting[n].cycle <= cycle - how.hold && u.finish < 0) good = deliver(u, n++);
@@ -603,9 +767,15 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
   std::vector<Sim::State> states; std::vector<Unit> units;  // of the fault-free run, every EVERY cycles
   y.boot();
   std::vector<int> busy;  // cycles in which the processor runs
+  std::vector<char> used;  // registers of the arbiter that are ever not 0
   while (y.unit[0].finish < 0) {
     if (!y.unit[0].reset && y.unit[0].pending.cycle < 0) busy.push_back(y.cycle);
     if (y.cycle % EVERY == 0) { states.push_back(y.sim.save()); units.push_back(y.unit[0]); }
+    if (mode == "arbiter") {
+      const auto v = y.pack(y.unit[0]);
+      used.resize(v.size());
+      for (size_t i = 0; i < v.size(); i++) used[i] |= v[i] != 0;
+    }
     y.step();
     if (y.cycle > 100000 || y.unit[0].restarts) { fprintf(stderr, "the fault-free program does not finish\n"); return 1; }
   }
@@ -616,6 +786,15 @@ static int resume(const std::vector<uint32_t> &image, Reaction how, const std::s
       for (k = i + 1; k < busy.size() && busy[k] == busy[k - 1] + 1;) k++;
       printf("%d %d\n", busy[i], busy[k - 1]);
     }
+    return 0;
+  }
+  if (mode == "arbiter") {  // number, group and width of all control registers, and of the held values in use
+    int k = 0;
+    y.registers(y.unit[0], [&](char group, uint64_t v, int width) {
+      if (group == 'C' || used[k]) printf("%d %c %d\n", k, group, width);
+      k++;
+      return v;
+    });
     return 0;
   }
   if (mode == "words") {

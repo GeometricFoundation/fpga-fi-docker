@@ -8,7 +8,7 @@
 //   driver golden PROGRAM.bin            fault-free run and its results
 //   driver run    PROGRAM.bin [full] < "cycle register bit" lines
 //   driver multi  PROGRAM.bin [full] < "n cycle register bit cycle register bit ..." lines, cycles in order
-//   driver resume PROGRAM.bin REACT HOLD COLD CODE GUARD TORUS golden|words|inputs|busy|full|fast < "cycle register bit" lines
+//   driver resume PROGRAM.bin REACT HOLD COLD CODE GUARD TORUS COPIES golden|words|inputs|busy|arbiter|full|fast < "cycle register bit" lines
 //
 // "resume" adds a system that reacts to alerts, see reaction.h. In all others alerts are recorded but never acted on, so each run also shows what the
 // fault would have done to a processor without lockstep.
@@ -24,6 +24,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 typedef uint64_t W;  // one signal bit in up to 64 parallel runs ("lanes")
@@ -254,12 +255,12 @@ int main(int argc, char **argv) {
   fclose(f);
 
   if (cmd == "resume") {
-    if (argc < 10) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
+    if (argc < 11) { fprintf(stderr, "usage: see the top of driver.cpp\n"); return 2; }
     std::string in = argv[2];
     std::ifstream list(in.replace(in.size() - 3, 3, "in"));  // only for programs with a twin path
     if (list) list >> largest;
     for (uint32_t x; list >> x;) inputs.push_back(x);
-    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoi(argv[7]), atoi(argv[8]) != 0}, argv[9]);
+    return resume(image, {atoi(argv[3]) != 0, atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoi(argv[7]), atoi(argv[8]) != 0, atoi(argv[9])}, argv[10]);
   }
 
   // Fault-free run. states[c] and hosts[c] hold the situation after cycle c.

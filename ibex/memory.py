@@ -15,7 +15,9 @@ results until the stage is saved and keeps two backups. Its inputs come from one
 source without a check, or from two or three sources that must agree before a
 value reaches the two paths. The last systems run each path on a processor and a
 memory of its own, and one of them has a spare memory. With the torus, the shape of
-the memory confines each path (see reaction.h).
+the memory confines each path (see reaction.h). The arbiter, which is everything outside
+the processors that compares, counts and switches, gets faults of its own: once as a
+single copy, once with three copies that vote.
 """
 import argparse
 import random
@@ -29,19 +31,21 @@ import reaction  # noqa: E402
 from reaction import binary, resume, resume_golden, verdict  # noqa: E402
 from run import driver, expected, ibex, registers  # noqa: E402
 
-# name: (react to alerts, cycles a store is held, 0 same memory or 3 backup, code of the memory, guard, torus), see reaction.h
-SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0, 0), "same memory, check bits": (1, 2, 0, 1, 0, 0),
-           "backup, no check bits": (1, 2, 3, 0, 0, 0), "backup, check bits": (1, 2, 3, 1, 0, 0),
-           "backup, correction": (1, 2, 3, 2, 0, 0), "backup, check bits, watchdog": (1, 2, 3, 1, 1, 0),
-           "backup, check bits, watchdog, twin path": (1, 2, 3, 1, 2, 0),
-           "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2, 0),
-           "paranoid, check bits": (1, 2, 3, 1, 3, 0), "paranoid, no check bits": (1, 2, 3, 0, 3, 0),
-           "paranoid, check bits, two sources": (1, 2, 3, 1, 4, 0),
-           "paranoid, check bits, three sources": (1, 2, 3, 1, 5, 0),
-           "two processors, two memories": (1, 2, 3, 1, 6, 0),
-           "two processors, two memories and a spare": (1, 2, 3, 1, 7, 0),
-           "paranoid, no check bits, torus": (1, 2, 3, 0, 3, 1),
-           "three sources, torus": (1, 2, 3, 1, 5, 1), "two processors and a spare, torus": (1, 2, 3, 1, 7, 1)}
+# name: (react to alerts, cycles a store is held, 0 same memory or 3 backup, code of the memory, guard, torus,
+# copies of the arbiter), see reaction.h
+SYSTEMS = {"same memory, no check bits": (1, 2, 0, 0, 0, 0, 1), "same memory, check bits": (1, 2, 0, 1, 0, 0, 1),
+           "backup, no check bits": (1, 2, 3, 0, 0, 0, 1), "backup, check bits": (1, 2, 3, 1, 0, 0, 1),
+           "backup, correction": (1, 2, 3, 2, 0, 0, 1), "backup, check bits, watchdog": (1, 2, 3, 1, 1, 0, 1),
+           "backup, check bits, watchdog, twin path": (1, 2, 3, 1, 2, 0, 1),
+           "backup, no check bits, watchdog, twin path": (1, 2, 3, 0, 2, 0, 1),
+           "paranoid, check bits": (1, 2, 3, 1, 3, 0, 1), "paranoid, no check bits": (1, 2, 3, 0, 3, 0, 1),
+           "paranoid, check bits, two sources": (1, 2, 3, 1, 4, 0, 1),
+           "paranoid, check bits, three sources": (1, 2, 3, 1, 5, 0, 1),
+           "two processors, two memories": (1, 2, 3, 1, 6, 0, 1),
+           "two processors, two memories and a spare": (1, 2, 3, 1, 7, 0, 1),
+           "paranoid, no check bits, torus": (1, 2, 3, 0, 3, 1, 1),
+           "three sources, torus": (1, 2, 3, 1, 5, 1, 1), "two processors and a spare, torus": (1, 2, 3, 1, 7, 1, 1),
+           "two processors and a spare, torus, three arbiters": (1, 2, 3, 1, 7, 1, 3)}
 BOTH, CORE = "one bit, in memory and backup", "one flip-flop of the processor"
 TWIN = "same flip-flop of both cores, one cycle apart"
 KINDS = {"one bit": ("ram", 1), "two adjacent bits of a word": ("ram", 3), BOTH: ("ram+backup", 1), CORE: None,
@@ -66,7 +70,12 @@ ADDRESS = "one wrong address wire, for one access"
 TWO, TOTAL = "one bit in each of two words", "one bit of the total that a walker expects"
 BLIND = "one walker always says closed, and one wrong bit in memory"
 LATE = "right, found by the round after the end"
-KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK, ADDRESS, TWO, TOTAL, BLIND]))
+# Faults in the arbiter, and how many of its copies they hit.
+ARBITER = {"arbiter: one control bit": 1, "arbiter: one bit of a value it holds": 1, "arbiter: one control bit stuck for good": 1,
+           "arbiter: same control bit in two of three copies": 2, "arbiter: same control bit in all three copies": 3,
+           "arbiter: one judge always says no": 1, "arbiter: one judge always says yes, and one wrong bit in memory": 1,
+           "arbiter: two of three judges always say yes, and one wrong bit in memory": 2}
+KINDS.update(dict.fromkeys([*SOURCES, BUFFER, CELL, STUCK, ADDRESS, TWO, TOTAL, BLIND, *ARBITER]))
 
 
 def runs(kind, system, n):
@@ -74,12 +83,16 @@ def runs(kind, system, n):
     more for the same fault in both cores, where a wrong result is rare."""
     if kind == TWIN and SYSTEMS[system][5]:
         return 10 * n
-    return n // 6 if kind in SOURCES or kind == BUFFER else n // 3 if kind in (CELL, STUCK) else n
+    return n // 6 if kind in SOURCES or kind == BUFFER else n // 3 if kind in (CELL, STUCK) or "stuck" in kind or "says no" in kind else n
 
 
 def campaigns(part=(1, 1)):
     """(kind, system) pairs worth a campaign, or one part of them: every N-th from the K-th."""
     def useful(kind, how):
+        if kind in ARBITER:
+            return how[4:6] == (7, 1) and ARBITER[kind] <= how[6]
+        if how[6] > 1:  # without a fault in the arbiter its copies change nothing, see check()
+            return False
         if kind in SOURCES or kind == BUFFER:
             return how[3:5] in ((1, 3), (1, 4), (1, 5)) and not how[5]
         if kind in (CELL, STUCK):
@@ -127,6 +140,17 @@ def make(program, system, kind, n, seed):
         busy = [c for a, b in (map(int, x.split()) for x in lines) for c in range(a, b + 1)]
     else:
         busy = range(cycles)
+    if kind in ARBITER:
+        hit = {1: (1, 2, 4), 2: (3, 5, 6), 3: (7,)}[ARBITER[kind]] if SYSTEMS[system][6] == 3 else (1,)
+        if "judge" in kind:
+            used = [w + 2048 * k for k in range(2) for w in range(words(program, system)[1])]
+            yes = "yes" in kind
+            return [(rng.randrange(cycles), f"judge:{rng.choice(hit)}:{int(yes)}:{rng.choice(used)}:{(1 << rng.randrange(39)) * yes:x}", 0)
+                    for _ in range(n)]
+        fields = [x.split() for x in driver("resume", binary(program, SYSTEMS[system]), *map(str, SYSTEMS[system]), "arbiter")]
+        bits = [(k, b) for k, group, width in fields for b in range(int(width)) if (group == "D") == ("value" in kind)]
+        return [(rng.randrange(cycles), "arbiter:{}:{}:{}:{}".format(rng.choice(hit), *rng.choice(bits),
+                                                                     rng.choice((2, 3)) if "stuck" in kind else 0), 0) for _ in range(n)]
     if kind == CORE:
         bits = registers()
         return [(rng.choice(busy), *rng.choice(bits)) for _ in range(n)]
@@ -156,7 +180,7 @@ def make(program, system, kind, n, seed):
             out.append((0, f"source:{who}:{word}:{mask:x}:{valid}:{times}:{int(what == 'wire')}:{int(what == 'old')}", 0))
         return out
     read, size = words(program, system)
-    guard, torus = SYSTEMS[system][4:]
+    guard, torus = SYSTEMS[system][4:6]
     memories = 2 if guard >= 6 or torus else 1
     used = sorted(set(read) | {w + 2048 * k for k in range(memories) for w in range(size)})
     if kind == CELL:
@@ -236,6 +260,8 @@ def check(a):
                 if policy[5] and (KINDS[kind] or kind in (TWO, TOTAL, BLIND)) and (
                         x[2] or not x[3] or not (x[1] or x[0] == "late")):
                     bad.append(f"{program}, {system} {f}: a wrong bit stayed hidden in the ring, {x}")
+                if kind in ARBITER and policy[6] == 3 and (x[2] or not x[3]):
+                    bad.append(f"{program}, {system} {f}: the other arbiters did not help, {x}")
                 if KINDS[kind] is None or fine:
                     continue
                 # A word that is not read again cannot matter, unless the check before a backup finds it.
@@ -243,6 +269,13 @@ def check(a):
                     bad.append(f"{program}, {system} {f}: never read again, but {x}")
                 if policy[3] == 2 and kind == "one bit":
                     bad.append(f"{program}, {system} {f}: not corrected, {x}")
+        # Without a fault in the arbiter, three copies must do exactly what one does.
+        one, three = "two processors and a spare, torus", "two processors and a spare, torus, three arbiters"
+        for kind in ("one bit", CORE, ADDRESS, CELL, STUCK) if a.part[0] == 1 else ():
+            faults = make(program, one, kind, 64, a.seed + 9)
+            for f, x, y in zip(faults, resume(program, SYSTEMS[one], faults), resume(program, SYSTEMS[three], faults)):
+                if x != y:
+                    bad.append(f"{program}, {kind} {f}: {x} with one arbiter, {y} with three")
         # Every stored bit of one instruction that runs again must raise the alert, and be hidden by correction.
         detect = SYSTEMS["same memory, check bits"]
         half = int(resume_golden(program, detect)[0]["cycles"]) // 2
@@ -251,7 +284,7 @@ def check(a):
         busy = next(int(f[1].split(":")[1]) for f, o in zip(code, resume(program, detect, code)) if o[1])
         each = [(half, f"ram:{busy}:{1 << b:x}", 0) for b in range(39)]
         seen = sum(o[1] > 0 for o in resume(program, detect, each))
-        hidden = sum(verdict(o) == "right, no restart" for o in resume(program, (1, 2, 0, 2, 0, 0), each))
+        hidden = sum(verdict(o) == "right, no restart" for o in resume(program, (1, 2, 0, 2, 0, 0, 1), each))
         print(f"{program}: word {busy}, 39 bits flipped one by one: {seen} raise the alert, {hidden} are corrected")
         if seen != 39 or hidden != 39:
             bad.append(f"{program}: a flipped bit was missed")
