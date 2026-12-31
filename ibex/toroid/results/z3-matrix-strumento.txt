@@ -1,0 +1,2 @@
+formulas against values: 2271960 gates compared, 0 different
+one gate changed on purpose, containment fails in: decision 4 of 17, next state 140 of 141, parity 44 of 61, self-test 66 of 96, spare switch 24 of 48, test control 13 of 67, voter 95 of 170,

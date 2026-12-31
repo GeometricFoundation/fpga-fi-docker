@@ -1,0 +1,6 @@
+pattern memories, 4710 words in each place: 0 facts not true
+containment, 648 cases: wrong wires in the next state of the two sound copies 0, in their control 0, in what the world hears 0, in the orders 0, in the trust 0
+recovery of a sound circuit with any content, in one cycle, 72 cases: 0 wires wrong
+one copy under test or just tested, one with any single fault, one sound, 48 cases: 0 wires wrong
+one wire of a switch with any value, 32142 cases: 0 fit and are wrong
+reset of one copy and power on: 0 wrong
