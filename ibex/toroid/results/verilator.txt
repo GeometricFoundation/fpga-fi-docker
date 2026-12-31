@@ -1,0 +1,12 @@
+﻿crc, original Ibex: 52 of 52 runs the same; circuits from their source: 3828902 steps compared, 0 different
+crc, original Ibex: 52 of 52 runs the same; circuits from their source: 3486759 steps compared, 0 different
+crc, original Ibex: 52 of 52 runs the same; circuits from their source: 3652379 steps compared, 0 different
+crc, original Ibex: 52 of 52 runs the same; circuits from their source: 3584867 steps compared, 0 different
+matrix, original Ibex: 52 of 52 runs the same; circuits from their source: 4687218 steps compared, 0 different
+matrix, original Ibex: 52 of 52 runs the same; circuits from their source: 4266316 steps compared, 0 different
+matrix, original Ibex: 52 of 52 runs the same; circuits from their source: 4390666 steps compared, 0 different
+matrix, original Ibex: 52 of 52 runs the same; circuits from their source: 4325086 steps compared, 0 different
+sort, original Ibex: 52 of 52 runs the same; circuits from their source: 5646948 steps compared, 0 different
+sort, original Ibex: 52 of 52 runs the same; circuits from their source: 5045187 steps compared, 0 different
+sort, original Ibex: 52 of 52 runs the same; circuits from their source: 5349140 steps compared, 0 different
+sort, original Ibex: 52 of 52 runs the same; circuits from their source: 5439493 steps compared, 0 different

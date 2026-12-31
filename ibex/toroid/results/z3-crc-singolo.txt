@@ -1,0 +1,7 @@
+one wire of one copy with any value: 712572 wires and situations, 1114161 settled by the parity alone, 10652 by the solver, no answer for 0 wires
+  good stays good while all stand still: not true for 0 wires |
+  good stays good while the work goes on: not true for 0 wires |
+  any content becomes good in one cycle: not true for 0 wires |
+  does not fit after its own test: not true for 0 wires |
+  wires without "good stays good while the work goes on" and without "any content becomes good in one cycle": 0
+  wires without "does not fit after its own test" and without "any content becomes good in one cycle": 0
