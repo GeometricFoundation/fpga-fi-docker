@@ -101,9 +101,11 @@ The proof does not cover Ibex, the guardians, the counters, the channel or the m
 |---|---|---|---|
 | cycles, one plain Ibex | 4,894 | 2,893 | 2,806 |
 | cycles, this system without faults | 7,305 (1.49x) | 8,905 (3.08x) | 10,246 (3.65x) |
-| logic, in plain Ibex cores | 5.8 | 5.9 | 5.8 |
+| logic, in plain Ibex cores, with the spare circuits of the arbiter | 8.4 | 8.8 | 8.6 |
 
-The memories add about 319,000 bits. At 0.55 gate equivalents per bit, our own estimate, that is about 2.9 more Ibex cores. The whole is then about 5.5 times a plain Ibex with 8 KiB of unprotected memory. **This is expensive**: more than published triplicated designs. Clock frequency was not measured.
+The memories add about 319,000 bits. At 0.55 gate equivalents per bit, our own estimate, that is about 2.9 more Ibex cores. The whole is then about 7.2 times a plain Ibex with 8 KiB of unprotected memory. **This is expensive**: more than published triplicated designs. Clock frequency was not measured.
+
+**Correction (1 January 2027).** The cost of about 5.5 times published here was too low. It left out the two spare circuits kept for each part of the arbiter. With them, our estimate is about 7.2 times the area of a plain Ibex with its memory. The memory that holds the self-test patterns is still not counted, and it is large. The fault results do not change.
 
 Where a wrong result costs more than silicon, we think the result aimed at already justifies this price. The next step is to bring it down: more simulations, aimed at the cost, will follow soon.
 
