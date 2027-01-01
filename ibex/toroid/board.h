@@ -91,7 +91,7 @@ struct Board : Outside {
         if (touched) sm.settle();
         sm.eval(run & 1);
         for (W z = run; z; z &= z - 1) { const int l = __builtin_ctzll(z); Side &h = lane[l].side[p]; for (uint32_t v : {word(sm, 0, O_IADDR, l), word(sm, O_IADDR, 32, l), word(sm, O_DADDR, 32, l), word(sm, O_WDATA, 32, l)}) h.trace = (h.trace ^ v) * 1099511628211ull; }
-        one(m, S, "ireq", sm.out[O_IREQ] & run); one(m, S, "dreq", sm.out[O_DREQ] & run); one(m, S, "dwe", sm.out[O_WE] & run); one(m, S, "minor", sm.out[O_BUS] & run);
+        m.unpin(); one(m, S, "ireq", sm.out[O_IREQ] & run); one(m, S, "dreq", sm.out[O_DREQ] & run); one(m, S, "dwe", sm.out[O_WE] & run); one(m, S, "minor", sm.out[O_BUS] & run);
         for (int i = 0; i < 32; i++) w[i] = sm.out[O_IADDR + i] & run; put(m, S, "iaddr", w); for (int i = 0; i < 32; i++) w[i] = sm.out[O_DADDR + i] & run; put(m, S, "daddr", w); for (int i = 0; i < 32; i++) w[i] = sm.out[O_WDATA + i] & run; put(m, S, "wdata", w); for (int i = 0; i < 4; i++) w[i] = sm.out[O_BE + i] & run; put(m, S, "be", w); sm.clock(run); }  // at once: the gates of Ibex keep their values only until the next eval
       m.whole();
     }
@@ -104,7 +104,7 @@ struct Board : Outside {
       for (W z = open; z; z &= z - 1) { const int l = __builtin_ctzll(z); In &x = out_[c][l]; x = In(); x.valid = va >> l & 1; x.alert = al >> l & 1; x.alert2 = al2 >> l & 1; x.walk = w1 >> l & 1; x.walk2 = w2 >> l & 1; x.kind = bits(m, kd, l); x.idx = bits(m, ix, l); x.data = bits(m, dt, l); }
     }
     for (int p = 0; p < 2; p++) {  // the counter hears which value has left, the deposit writes what its channel gives
-      Motore &m = count[p]; put(m, S, "ack", p ? a1 : a0); m.whole(); Motore &d = depo[p]; d.ready(); const Motore &k = chan[p];
+      Motore &m = count[p]; m.unpin(); put(m, S, "ack", p ? a1 : a0); m.whole(); Motore &d = depo[p]; d.ready(); const Motore &k = chan[p];
       one(d, D, "me", p ? ~(W)0 : 0); one(d, D, "clr", clr); one(d, D, "valid", get(k, K, "valid")); for (const char *n : {"kind", "idx", "data"}) { const auto &x = D.at(n), &y = K.at(n); for (size_t i = 0; i < x.size(); i++) d.v[x[i]] = k.v[y[i]]; } put(d, D, "st0", sta[0]); put(d, D, "st1", sta[1]); put(d, D, "st2", sta[2]); put(d, D, "q", cq[p]); d.roots(true); d.whole();
       const W we = get(d, D, "we") & open, en = get(d, D, "en") & open; for (W z = we | en; z; z &= z - 1) { const int l = __builtin_ctzll(z); if (we >> l & 1) { const auto &wd = D.at("wd"); uint64_t v = 0; for (int i = 0; i < 43; i++) v |= uint64_t(d.v[wd[i]] >> l & 1) << i; const int r = bits(d, D.at("wrow"), l); if (r < OUT) cell[p][l][r] = v; } if (en >> l & 1) { const uint64_t v = see(l, p, bits(d, D.at("row"), l)); for (int i = 0; i < 43; i++) cq[p][i] = (cq[p][i] & ~((W)1 << l)) | (W)(v >> i & 1) << l; } }
       // ---- the inputs of the programs: the second path has them inverted
@@ -112,7 +112,7 @@ struct Board : Outside {
     }
     // ---- the guardians and the memories
     static const char *J[10][2] = {{"ireq", "mireq"}, {"ia", "mia"}, {"ifo", "mif"}, {"dreq", "mdreq"}, {"dwe", "mwe"}, {"seal", "seal"}, {"dbe", "mbe"}, {"da", "mda"}, {"dfo", "mdf"}, {"dw", "mdw"}};
-    for (int c = 0; c < 3; c++) if (on[c]) { Motore &g = guard[c]; const W a = to[0][c] & open, b = to[1][c] & open; for (auto &j : J) { const auto &x = G.at(j[0]), &y = S.at(j[1]); for (size_t i = 0; i < x.size(); i++) g.v[x[i]] = (count[0].v[y[i]] & a & run_[0]) | (count[1].v[y[i]] & b & run_[1]); } one(g, G, "walk", walking & (a | b)); g.whole(); }
+    for (int c = 0; c < 3; c++) if (on[c]) { Motore &g = guard[c]; const W a = to[0][c] & open, b = to[1][c] & open; g.unpin(); for (auto &j : J) { const auto &x = G.at(j[0]), &y = S.at(j[1]); for (size_t i = 0; i < x.size(); i++) g.v[x[i]] = (count[0].v[y[i]] & a & run_[0]) | (count[1].v[y[i]] & b & run_[1]); } one(g, G, "walk", walking & (a | b)); g.whole(); }
     for (int p = 0; p < 2; p++) { const int *w = N.wires.data(); const W m0 = to[p][0] & open, m1 = to[p][1] & open, m2 = to[p][2] & open; auto wire = [&](int k) { return (guard[0].v[w[k]] & m0) | (guard[1].v[w[k]] & m1) | (guard[2].v[w[k]] & m2); };
       static const bool count_uses = getenv("CONTA"); if (count_uses) { long t = 0, u = 0; for (int b = 0; b < 9; b++) { const W x = wire(Memoria::ENB + b) & wire(Memoria::WE + b); u += __builtin_popcountll(x); t += __builtin_popcountll(x & wire(Memoria::ENA + b)); } three_uses += t; two_on_b += u; }
       mem[p]->cycle(wire); }

@@ -24,15 +24,15 @@ Earlier versions in this repository took the memory, its addresses and the chann
 | both-test | 1024 / 1024 | 1024 / 1024 | 1024 / 1024 | 0 | 0 | 0 | 2186, 1125, 6830 |
 | cell-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 1855, 1771, 7449 |
 | cell-stuck | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 2930, 3084, 8261 |
-| channel-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 678, 915, 4973 |
+| channel-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 926, 973, 4927 |
 | channel-stuck | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 1925, 3201, 4828 |
 | column | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 1831, 1810, 6622 |
-| counter-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 863, 918, 3806 |
+| counter-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 806, 856, 3350 |
 | counter-stuck | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 605, 755, 1693 |
 | deposit-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 0, 0, 0 |
 | deposit-stuck | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 0, 0, 0 |
 | guardian-and-ibex | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 3069, 3531, 4800 |
-| guardian-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 1346, 1305, 3595 |
+| guardian-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 1491, 1342, 4403 |
 | guardian-stuck | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 4267, 4752, 6837 |
 | ibex-once | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 2145, 1388, 6210 |
 | ibex-pair | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 2072, 1453, 5427 |
@@ -46,6 +46,8 @@ Earlier versions in this repository took the memory, its addresses and the chann
 | two-banks | 2560 / 2560 | 2560 / 2560 | 2560 / 2560 | 0 | 0 | 0 | 2731, 2796, 7078 |
 
 `once` is a flip that passes, `stuck` stays until the end. `ibex-pair` flips the same bit of both processors in the same cycle; `ibex-pair-inside` does so only in the registers inside the core, which both paths must share. The last kinds combine a part already broken with a second fault.
+
+**Correction (1 January 2027), fault engine.** In the one-cycle fault campaigns, a flip on an input wire of a circuit could be applied twice and so cancel itself. About 40% of the channel runs, 18% of the deposit runs and 1% of the counter runs had no real fault. The engine is repaired and these campaigns, with the guardian one, were run again with a new seed: 30,720 runs, 0 wrong, 0 stopped. Stuck faults and the other kinds are not affected.
 
 ### An error found, and what it changed
 

@@ -1,6 +1,7 @@
 // A net made by yosys, computed for 64 runs at once, with faults in any place, and the memory of one path. Used by memoria.cpp and ibex-toro.cpp.
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -26,18 +27,20 @@ struct Rete {
     std::reverse(r.begin(), r.end()); return r;
   }
 };
-struct Guasto { int place, node, lane, how, cycle; bool live, done; int unit = 0; };  // how: 0 inverted for one cycle, 2 stuck at 0, 3 stuck at 1
+struct Guasto { int place, node, lane, how, cycle; bool live, done; int unit = 0; bool on = false; };  // how: 0 inverted for one cycle, 2 stuck at 0, 3 stuck at 1
 struct Motore {
   const Rete *r = nullptr; std::vector<W64> v, nx; std::vector<Guasto> hits; std::vector<Rete::G> early; std::vector<int> early_at; const int *now = nullptr;  // now: time of each lane
   void set(const Rete &x, const std::vector<int> &cone) { r = &x; early_at = cone; early.clear(); for (int k : cone) early.push_back(x.gates[k]); }
   void start() { v.assign(r->nodes, 0); v[1] = ~(W64)0; nx.resize(r->regs.size()); hits.clear(); }
   int base() const { return 2 + r->inputs + int(r->regs.size()); }
   void fault(int node, int lane, int how, int cycle) { hits.push_back({node >= base() ? node - base() : -1, node, lane, how, cycle, false, false}); std::sort(hits.begin(), hits.end(), [](const Guasto &a, const Guasto &b) { return a.place < b.place; }); }
-  void ready(W64 here = ~(W64)0) { for (auto &h : hits) { h.live = !h.done && now[h.lane] >= h.cycle && (here >> h.lane & 1); if (h.live && !h.how) h.done = true; } }  // once a cycle; here: lanes in which this circuit is the broken one
+  void ready(W64 here = ~(W64)0) { for (auto &h : hits) { h.on = false; h.live = !h.done && now[h.lane] >= h.cycle && (here >> h.lane & 1); if (h.live && !h.how) h.done = true; } }  // once a cycle; here: lanes in which this circuit is the broken one
   void hit(const Guasto &h) { if (!h.live) return; const W64 b = (W64)1 << h.lane; if (!h.how) v[h.node] ^= b; else if (h.how == 3) v[h.node] |= b; else v[h.node] &= ~b; }
   void some(const std::vector<Rete::G> &g, int from, int to) { W64 *x = v.data(); static const W64 all = ~(W64)0, A[4] = {0, all, all, 0}, X[4] = {all, 0, all, all}, N[4] = {all, 0, 0, 0}; for (int k = from; k < to; k++) { const auto &e = g[k]; const W64 p = x[e.a], q = x[e.b]; x[e.out] = (p & q & A[e.op]) ^ ((p ^ q) & X[e.op]) ^ N[e.op]; } }
   // Inputs are put before every evaluation, so a fault on an input wire is applied each time; a flip-flop that is hit once must be hit once only.
-  void roots(bool regs) { for (auto &h : hits) if (h.place < 0) { const bool reg = h.node >= 2 + r->inputs; if (!reg || regs) hit(h); } }
+  void roots(bool regs) { for (auto &h : hits) if (h.place < 0) { const bool reg = h.node >= 2 + r->inputs; if (!reg && !h.how && h.live) { if (!h.on) hit(h), h.on = true; else twice++; } else if (!reg || regs) hit(h); } }
+  static inline std::atomic<long> twice{0};  // how often the old engine would have turned a wire back
+  void unpin() { for (auto &h : hits) if (h.on) hit(h), h.on = false; }  // before some inputs are driven again in the same cycle
   void first() { roots(true); int from = 0; for (auto &h : hits) if (h.place >= 0) { auto p = std::lower_bound(early_at.begin(), early_at.end(), h.place); if (p == early_at.end() || *p != h.place) continue; const int to = int(p - early_at.begin()) + 1; some(early, from, to); from = to; hit(h); } some(early, from, int(early.size())); }
   void whole() { roots(false); int from = 0; for (auto &h : hits) if (h.place >= 0) { some(r->gates, from, h.place + 1); from = h.place + 1; hit(h); } some(r->gates, from, int(r->gates.size())); }
   void clock() { for (size_t i = 0; i < nx.size(); i++) nx[i] = v[r->regs[i].second]; for (size_t i = 0; i < nx.size(); i++) v[r->regs[i].first] = nx[i]; }
