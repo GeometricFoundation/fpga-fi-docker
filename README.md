@@ -45,6 +45,10 @@ Zero means that none of the faults in this campaign caused a silent failure, not
 
 A further series puts the faults in the memory, its addresses and the inputs, and restarts the processor from a backup. With check bits and a backup, all 9,000 single wrong bits were recovered or harmless. One wrong address wire still gave a wrong result in 7,390 of 9,000 runs; a twin path computed on the same processor cut this to 0. A memory closed like a torus, after [*Geometric Containment in Nested Simulation Hierarchies*](https://doi.org/10.5281/zenodo.18261770), also finds wrong bits that no program reads: 504,000 simulated faults in three such systems gave no wrong result. The price is 1.7 to 2.6 times the cycles. Faults in the arbiter that compares and decides did break a single arbiter; with three that vote, all 60,000 runs ended right.
 
+## On a program that never ends: a traffic light
+
+[`signal/`](signal/README.md) runs the controller of one intersection on the same Ibex and turns each fault into what the lamps do. With one processor, 7 to 9% of simulated register faults left the lamps wrong without flashing, and a watchdog hardly helped. With two processors that check each other none did, and a restart after the alert took six seconds of red. The [Smart City Lab](https://github.com/GeometricFoundation/smart-city-lab) shows the effect on an invented street.
+
 ## Archive
 
 The [`results` branch](https://github.com/GeometricFoundation/fpga-fi-docker/tree/results) keeps the full result files of every checked run on `main`, with commit, run and SHA-256 digests.

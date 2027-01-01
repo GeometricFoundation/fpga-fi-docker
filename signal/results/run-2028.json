@@ -1,0 +1,136 @@
+{
+ "rows": [
+  [
+   "nothing",
+   "waiting",
+   {
+    "none": 2547,
+    "flash": 237,
+    "wrong_plan": 15,
+    "stuck_red": 40,
+    "brief": 21,
+    "local_plan": 53,
+    "short_clearance": 46,
+    "stuck_main": 40,
+    "stuck_side": 1
+   }
+  ],
+  [
+   "monitor and watchdog",
+   "waiting",
+   {
+    "none": 2547,
+    "flash": 244,
+    "wrong_plan": 15,
+    "stuck_red": 39,
+    "brief": 21,
+    "local_plan": 53,
+    "short_clearance": 46,
+    "stuck_main": 35
+   }
+  ],
+  [
+   "lockstep, faults in the main processor",
+   "waiting",
+   {
+    "none": 2146,
+    "flash": 854
+   }
+  ],
+  [
+   "lockstep, faults in the second processor",
+   "waiting",
+   {
+    "flash": 1848,
+    "none": 1152
+   }
+  ],
+  [
+   "nothing",
+   "working",
+   {
+    "none": 2433,
+    "flash": 300,
+    "brief": 80,
+    "stuck_red": 26,
+    "stuck_main": 51,
+    "local_plan": 39,
+    "short_clearance": 53,
+    "wrong_plan": 16,
+    "stuck_side": 2
+   }
+  ],
+  [
+   "monitor and watchdog",
+   "working",
+   {
+    "none": 2433,
+    "flash": 308,
+    "brief": 80,
+    "stuck_main": 46,
+    "local_plan": 39,
+    "short_clearance": 53,
+    "stuck_red": 25,
+    "wrong_plan": 16
+   }
+  ],
+  [
+   "lockstep, faults in the main processor",
+   "working",
+   {
+    "none": 1989,
+    "flash": 1011
+   }
+  ],
+  [
+   "lockstep, faults in the second processor",
+   "working",
+   {
+    "flash": 1907,
+    "none": 1093
+   }
+  ]
+ ],
+ "facts": {
+  "main-waiting": {
+   "runs": 3000,
+   "back on the path": 859,
+   "alert": 854,
+   "false alarm: alert, lamps right": 401,
+   "lamps wrong, no alert": 0,
+   "too little red between the greens, at least once": 89,
+   "both greens for less than a second": 0,
+   "alert after the second of the first wrong lamp": 0
+  },
+  "shadow-waiting": {
+   "runs": 3000,
+   "back on the path": 2098,
+   "alert": 1848,
+   "false alarm: alert, lamps right": 1848,
+   "lamps wrong, no alert": 0,
+   "too little red between the greens, at least once": 0,
+   "both greens for less than a second": 0,
+   "alert after the second of the first wrong lamp": 0
+  },
+  "main-working": {
+   "runs": 3000,
+   "back on the path": 731,
+   "alert": 1011,
+   "false alarm: alert, lamps right": 444,
+   "lamps wrong, no alert": 0,
+   "too little red between the greens, at least once": 105,
+   "both greens for less than a second": 0,
+   "alert after the second of the first wrong lamp": 0
+  },
+  "shadow-working": {
+   "runs": 3000,
+   "back on the path": 2066,
+   "alert": 1907,
+   "false alarm: alert, lamps right": 1907,
+   "lamps wrong, no alert": 0,
+   "too little red between the greens, at least once": 0,
+   "both greens for less than a second": 0,
+   "alert after the second of the first wrong lamp": 0
+  }
+ }
+}
