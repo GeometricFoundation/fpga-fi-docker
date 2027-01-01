@@ -1,0 +1,76 @@
+name: Signal
+on:
+  push:
+    branches: [main]
+    paths: ["signal/**", ".github/workflows/signal.yml"]
+  pull_request:
+    paths: ["signal/**", ".github/workflows/signal.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # On main every run finishes, so that its results are archived.
+  group: signal-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+jobs:
+  sources:  # once for all jobs: the server refuses too many requests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4  # compile.py checks every file against its SHA-256
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
+      - name: Download the sources that are missing
+        run: |
+          for wait in 20 60 120 240 0; do
+            python3 ibex/compile.py fetch && exit 0
+            sleep $wait
+          done
+          exit 1
+  signal:
+    needs: sources
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [campaign run 2027, campaign run 2028, campaign restart 2027, campaign restart 2028, crosscheck]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash  # with pipefail, so a failure before "| tee" counts
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: ibex/build/src
+          key: ibex-sources-${{ hashFiles('ibex/sources.json') }}
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends yosys verilator g++ gcc-riscv64-unknown-elf
+      - name: Build the netlist of Ibex
+        run: mkdir -p results && python3 ibex/compile.py
+      - name: Run
+        run: |
+          name="${{ matrix.part }}"
+          time python3 signal/run.py $name | tee "results/${name// /-}.txt"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: signal-${{ matrix.part }}
+          path: results/
+  archive:
+    needs: signal
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: signal*
+          merge-multiple: true
+          path: results
+      - name: Add the results to the permanent archive
+        run: bash .github/archive.sh signal
