@@ -1,0 +1,78 @@
+{
+ "rows": [
+  [
+   "lockstep with restart, faults in the main processor",
+   "waiting",
+   {
+    "none": 2138,
+    "restart": 862
+   }
+  ],
+  [
+   "lockstep with restart, faults in the second processor",
+   "waiting",
+   {
+    "restart": 1849,
+    "none": 1151
+   }
+  ],
+  [
+   "lockstep with restart, faults in the main processor",
+   "working",
+   {
+    "restart": 1003,
+    "none": 1997
+   }
+  ],
+  [
+   "lockstep with restart, faults in the second processor",
+   "working",
+   {
+    "restart": 1907,
+    "none": 1093
+   }
+  ]
+ ],
+ "facts": {
+  "main-waiting": {
+   "runs": 3000,
+   "alert": 862,
+   "restarts 0": 2138,
+   "back on the path": 744,
+   "first alert in the last 10 seconds watched": 0,
+   "too little red between the greens, at least once": 0,
+   "both greens for less than a second": 0,
+   "restarts 1": 862
+  },
+  "shadow-waiting": {
+   "runs": 3000,
+   "alert": 1849,
+   "restarts 1": 1849,
+   "back on the path": 471,
+   "first alert in the last 10 seconds watched": 0,
+   "too little red between the greens, at least once": 0,
+   "both greens for less than a second": 0,
+   "restarts 0": 1151
+  },
+  "main-working": {
+   "runs": 3000,
+   "alert": 1003,
+   "restarts 1": 1003,
+   "back on the path": 586,
+   "first alert in the last 10 seconds watched": 0,
+   "too little red between the greens, at least once": 0,
+   "both greens for less than a second": 0,
+   "restarts 0": 1997
+  },
+  "shadow-working": {
+   "runs": 3000,
+   "alert": 1907,
+   "restarts 1": 1907,
+   "back on the path": 419,
+   "first alert in the last 10 seconds watched": 0,
+   "too little red between the greens, at least once": 0,
+   "both greens for less than a second": 0,
+   "restarts 0": 1093
+  }
+ }
+}

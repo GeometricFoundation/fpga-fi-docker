@@ -1,0 +1,17 @@
+main-waiting: 2363 register bits, 12041 cycles
+main-working: 2363 register bits, 5959 cycles
+shadow-waiting: 3223 register bits, 12041 cycles
+shadow-working: 3223 register bits, 5959 cycles
+waiting  nothing                                                 none 2547 (84.90%)  brief 21 (0.70%)  flash 237 (7.90%)  stuck_main 40 (1.33%)  stuck_side 1 (0.03%)  stuck_red 40 (1.33%)  local_plan 53 (1.77%)  short_clearance 46 (1.53%)  wrong_plan 15 (0.50%)
+waiting  monitor and watchdog                                    none 2547 (84.90%)  brief 21 (0.70%)  flash 244 (8.13%)  stuck_main 35 (1.17%)  stuck_red 39 (1.30%)  local_plan 53 (1.77%)  short_clearance 46 (1.53%)  wrong_plan 15 (0.50%)
+waiting  lockstep, faults in the main processor                  none 2146 (71.53%)  flash 854 (28.47%)
+waiting  lockstep, faults in the second processor                none 1152 (38.40%)  flash 1848 (61.60%)
+working  nothing                                                 none 2433 (81.10%)  brief 80 (2.67%)  flash 300 (10.00%)  stuck_main 51 (1.70%)  stuck_side 2 (0.07%)  stuck_red 26 (0.87%)  local_plan 39 (1.30%)  short_clearance 53 (1.77%)  wrong_plan 16 (0.53%)
+working  monitor and watchdog                                    none 2433 (81.10%)  brief 80 (2.67%)  flash 308 (10.27%)  stuck_main 46 (1.53%)  stuck_red 25 (0.83%)  local_plan 39 (1.30%)  short_clearance 53 (1.77%)  wrong_plan 16 (0.53%)
+working  lockstep, faults in the main processor                  none 1989 (66.30%)  flash 1011 (33.70%)
+working  lockstep, faults in the second processor                none 1093 (36.43%)  flash 1907 (63.57%)
+main-waiting {'runs': 3000, 'back on the path': 859, 'alert': 854, 'false alarm: alert, lamps right': 401, 'lamps wrong, no alert': 0, 'too little red between the greens, at least once': 89, 'both greens for less than a second': 0, 'alert after the second of the first wrong lamp': 0}
+shadow-waiting {'runs': 3000, 'back on the path': 2098, 'alert': 1848, 'false alarm: alert, lamps right': 1848, 'lamps wrong, no alert': 0, 'too little red between the greens, at least once': 0, 'both greens for less than a second': 0, 'alert after the second of the first wrong lamp': 0}
+main-working {'runs': 3000, 'back on the path': 731, 'alert': 1011, 'false alarm: alert, lamps right': 444, 'lamps wrong, no alert': 0, 'too little red between the greens, at least once': 105, 'both greens for less than a second': 0, 'alert after the second of the first wrong lamp': 0}
+shadow-working {'runs': 3000, 'back on the path': 2066, 'alert': 1907, 'false alarm: alert, lamps right': 1907, 'lamps wrong, no alert': 0, 'too little red between the greens, at least once': 0, 'both greens for less than a second': 0, 'alert after the second of the first wrong lamp': 0}
+SHA-256 937ad258aa0ec28b2f64b505c56269736651179283eedf6a9ffb4b03cfbf397b as expected

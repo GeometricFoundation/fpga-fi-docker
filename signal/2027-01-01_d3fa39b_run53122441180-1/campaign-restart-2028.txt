@@ -1,0 +1,13 @@
+main-waiting: 2363 register bits, 12041 cycles
+main-working: 2363 register bits, 5959 cycles
+shadow-waiting: 3223 register bits, 12041 cycles
+shadow-working: 3223 register bits, 5959 cycles
+waiting  lockstep with restart, faults in the main processor     none 2146 (71.53%)  restart 854 (28.47%)
+waiting  lockstep with restart, faults in the second processor   none 1152 (38.40%)  restart 1848 (61.60%)
+working  lockstep with restart, faults in the main processor     none 1989 (66.30%)  restart 1011 (33.70%)
+working  lockstep with restart, faults in the second processor   none 1093 (36.43%)  restart 1907 (63.57%)
+main-waiting {'runs': 3000, 'alert': 854, 'restarts 0': 2146, 'back on the path': 717, 'first alert in the last 10 seconds watched': 0, 'too little red between the greens, at least once': 0, 'both greens for less than a second': 0, 'restarts 1': 854}
+shadow-waiting {'runs': 3000, 'alert': 1848, 'restarts 1': 1848, 'back on the path': 499, 'first alert in the last 10 seconds watched': 0, 'too little red between the greens, at least once': 0, 'both greens for less than a second': 0, 'restarts 0': 1152}
+main-working {'runs': 3000, 'alert': 1011, 'restarts 0': 1989, 'back on the path': 528, 'first alert in the last 10 seconds watched': 0, 'too little red between the greens, at least once': 0, 'both greens for less than a second': 0, 'restarts 1': 1011}
+shadow-working {'runs': 3000, 'alert': 1907, 'restarts 1': 1907, 'back on the path': 403, 'first alert in the last 10 seconds watched': 0, 'too little red between the greens, at least once': 0, 'both greens for less than a second': 0, 'restarts 0': 1093}
+SHA-256 6a9ca025d8e480d71d86d221d774ef13f081108d6c1babcb28e94a4e67de0a87 as expected
