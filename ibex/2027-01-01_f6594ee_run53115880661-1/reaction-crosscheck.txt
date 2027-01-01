@@ -1,0 +1,18 @@
+crc, two random flips: 100 runs, 0 disagreements, 0 not reachable
+crc, same bit of both cores, same instant: 100 runs, 0 disagreements, 0 not reachable
+crc, same bit of both cores, one cycle apart: 100 runs, 0 disagreements, 0 not reachable
+crc, lockstep block first, then a harmful flip: 100 runs, 0 disagreements, 0 not reachable
+crc, restart, hold 0: 100 runs, 0 disagreements, 0 not reachable
+crc, restart, hold 2: 100 runs, 0 disagreements, 0 not reachable
+matrix, two random flips: 100 runs, 0 disagreements, 0 not reachable
+matrix, same bit of both cores, same instant: 100 runs, 0 disagreements, 0 not reachable
+matrix, same bit of both cores, one cycle apart: 100 runs, 0 disagreements, 0 not reachable
+matrix, lockstep block first, then a harmful flip: 100 runs, 0 disagreements, 0 not reachable
+matrix, restart, hold 0: 100 runs, 0 disagreements, 0 not reachable
+matrix, restart, hold 2: 100 runs, 0 disagreements, 0 not reachable
+sort, two random flips: 100 runs, 0 disagreements, 0 not reachable
+sort, same bit of both cores, same instant: 100 runs, 0 disagreements, 0 not reachable
+sort, same bit of both cores, one cycle apart: 100 runs, 0 disagreements, 0 not reachable
+sort, lockstep block first, then a harmful flip: 100 runs, 0 disagreements, 0 not reachable
+sort, restart, hold 0: 100 runs, 0 disagreements, 0 not reachable
+sort, restart, hold 2: 100 runs, 0 disagreements, 0 not reachable

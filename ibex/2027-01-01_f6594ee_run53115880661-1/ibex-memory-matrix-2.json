@@ -1,0 +1,494 @@
+{
+  "schema": "fpga-fi-ibex-memory/v1",
+  "fault_model": "wrong bits in one stored word, flips in the processor, wrong inputs, or a cell or flip-flop stuck for good",
+  "results": [
+    {
+      "program": "matrix",
+      "kind": "one bit",
+      "system": "same memory, check bits",
+      "injected": 3000,
+      "words": {
+        "program": 170,
+        "data": 0
+      },
+      "cycles": 4174,
+      "outcomes": {
+        "right, no restart": 1505,
+        "stopped, no wrong value got out": 1495
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1505,
+        "4": 1495
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "one bit",
+      "system": "paranoid, no check bits",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11637,
+      "outcomes": {
+        "recovered": 1538,
+        "right, no restart": 1462
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1462,
+        "1": 692,
+        "3": 619,
+        "5": 227
+      },
+      "extra_cycles": {
+        "median": 2453,
+        "max": 29350
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "two adjacent bits of a word",
+      "system": "same memory, no check bits",
+      "injected": 3000,
+      "words": {
+        "program": 170,
+        "data": 0
+      },
+      "cycles": 4174,
+      "outcomes": {
+        "right, no restart": 1609,
+        "wrong, no restart": 1391
+      },
+      "hung_without_wrong_value": 338,
+      "restarts": {
+        "0": 3000
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "two adjacent bits of a word",
+      "system": "backup, no check bits, watchdog, twin path",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11259,
+      "outcomes": {
+        "recovered": 1457,
+        "right, no restart": 1533,
+        "stopped, no wrong value got out": 6,
+        "wrong value got out, no recovery": 4
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1533,
+        "1": 650,
+        "2": 3,
+        "3": 808,
+        "4": 6
+      },
+      "extra_cycles": {
+        "median": 4648,
+        "max": 20889
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "two adjacent bits of a word",
+      "system": "two processors and a spare, torus",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 27827,
+      "outcomes": {
+        "recovered": 2978,
+        "right, found by the round after the end": 22
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 22,
+        "1": 2978
+      },
+      "extra_cycles": {
+        "median": 5581,
+        "max": 6594
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "one bit, in memory and backup",
+      "system": "paranoid, no check bits",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11637,
+      "outcomes": {
+        "recovered": 1555,
+        "right, no restart": 1445
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1445,
+        "1": 52,
+        "3": 678,
+        "5": 825
+      },
+      "extra_cycles": {
+        "median": 7412,
+        "max": 29350
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "one flip-flop of the processor",
+      "system": "backup, check bits",
+      "injected": 3000,
+      "words": {
+        "program": 175,
+        "data": 0
+      },
+      "cycles": 4433,
+      "outcomes": {
+        "recovered": 1474,
+        "right, no restart": 1526
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1526,
+        "1": 1474
+      },
+      "extra_cycles": {
+        "median": 329,
+        "max": 661
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "one flip-flop of the processor",
+      "system": "three sources, torus",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 27827,
+      "outcomes": {
+        "recovered": 1440,
+        "right, no restart": 1560
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1560,
+        "1": 1440
+      },
+      "extra_cycles": {
+        "median": 2876,
+        "max": 4546
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "same flip-flop of both cores, one cycle apart",
+      "system": "two processors, two memories and a spare",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11443,
+      "outcomes": {
+        "recovered": 452,
+        "right, no restart": 2548
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 2548,
+        "1": 452
+      },
+      "extra_cycles": {
+        "median": 977,
+        "max": 3222
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "input: one source, one wrong bit once",
+      "system": "paranoid, check bits, three sources",
+      "injected": 500,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11637,
+      "outcomes": {
+        "right, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "input: one source, wrong value once",
+      "system": "paranoid, check bits, three sources",
+      "injected": 500,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11637,
+      "outcomes": {
+        "right, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "input: two sources, same wrong value",
+      "system": "paranoid, check bits, three sources",
+      "injected": 500,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11637,
+      "outcomes": {
+        "stopped, inputs not confirmed": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "input: all sources, same old record",
+      "system": "paranoid, check bits, three sources",
+      "injected": 500,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11637,
+      "outcomes": {
+        "stopped, inputs not confirmed": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "input: all sources, same wrong value that is allowed",
+      "system": "paranoid, check bits, three sources",
+      "injected": 500,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11637,
+      "outcomes": {
+        "wrong, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "for good: one memory cell stuck",
+      "system": "two processors, two memories and a spare",
+      "injected": 1000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11443,
+      "outcomes": {
+        "recovered": 500,
+        "right, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500,
+        "1": 500
+      },
+      "extra_cycles": {
+        "median": 1485,
+        "max": 2498
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "for good: one flip-flop stuck",
+      "system": "two processors, two memories and a spare",
+      "injected": 1000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11443,
+      "outcomes": {
+        "recovered": 400,
+        "right, no restart": 600
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 600,
+        "2": 400
+      },
+      "extra_cycles": {
+        "median": 1334,
+        "max": 4149
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "one wrong address wire, for one access",
+      "system": "backup, check bits, watchdog, twin path",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 11259,
+      "outcomes": {
+        "recovered": 2692,
+        "right, no restart": 308
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 308,
+        "1": 2675,
+        "3": 17
+      },
+      "extra_cycles": {
+        "median": 1087,
+        "max": 11769
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "one wrong address wire, for one access",
+      "system": "two processors and a spare, torus",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 27827,
+      "outcomes": {
+        "recovered": 2995,
+        "right, no restart": 5
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 5,
+        "1": 2995
+      },
+      "extra_cycles": {
+        "median": 2928,
+        "max": 6594
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "one bit of the total that a walker expects",
+      "system": "three sources, torus",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 27827,
+      "outcomes": {
+        "recovered": 3000
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "1": 3000
+      },
+      "extra_cycles": {
+        "median": 5581,
+        "max": 6594
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "arbiter: one control bit",
+      "system": "two processors and a spare, torus, three arbiters",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 27827,
+      "outcomes": {
+        "right, no restart": 3000
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 3000
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "arbiter: same control bit in all three copies",
+      "system": "two processors and a spare, torus, three arbiters",
+      "injected": 3000,
+      "words": {
+        "program": 366,
+        "data": 4
+      },
+      "cycles": 27827,
+      "outcomes": {
+        "recovered": 3000
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "1": 3000
+      },
+      "extra_cycles": {
+        "median": 15692,
+        "max": 29866
+      }
+    }
+  ],
+  "data_origin": "simulation",
+  "seed": 42,
+  "ibex_commit": "33741b2936d0e9f2f9b5394cabd9daf6dc861fe0",
+  "harness_sha256": {
+    "driver.cpp": "0b30e0a4120a880798b572b943c4506b49ccacff37b2b487567fa8b9b5b78e84",
+    "reaction.h": "6fb7fd62fad3582817ea173403703c69cdacb46ae6c42ad9ee48aaf71fb944fc",
+    "harness.sv": "b434bb510b210583f1becc994ff0e4d184cdf48cdfd0262d0f24d9b22520549b",
+    "run.py": "cf9bf904c10da09a8dfd066f12b42e9b059f3bbab500e40a7f5b9964b9b1fd96",
+    "reaction.py": "d146c0125e7cc8315b3dae4fa2b400704b2ad8421b39d0383fc5a26c649b892f",
+    "memory.py": "e008c887ea8602560797fc9bc83087da6eae65241162fc6841026d9db053d446",
+    "compile.py": "f7ed6aae6646fbb2c2adb7c1fa7d09b2b326497ba09de759a0518f61a094a39a",
+    "programs/main.c": "52e57aa128398abdd9f3c32db02875144f84d9af0a49e49e9d6ffec0511ceb20",
+    "programs/resume.c": "232326af1307605133cfa9d511a5b4819dbc1f686c40d3f741da8c19596bedac",
+    "programs/paths.c": "b01e835ede80330f3bd70a318c472318a08a57718ce280850c37c3161b99bacd"
+  }
+}
