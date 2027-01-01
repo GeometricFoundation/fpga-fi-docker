@@ -1,0 +1,2 @@
+sort: word 34, 39 bits flipped one by one: 39 raise the alert, 39 are corrected
+all checks passed

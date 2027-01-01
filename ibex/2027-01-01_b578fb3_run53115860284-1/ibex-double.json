@@ -1,0 +1,533 @@
+{
+  "schema": "fpga-fi-ibex-double/v1",
+  "fault_model": "two bit flips in flip-flops",
+  "results": [
+    {
+      "program": "crc",
+      "kind": "two random flips",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 1912,
+      "outcomes": {
+        "correct+alert": 11235,
+        "hang+alert": 212,
+        "latent": 5674,
+        "masked": 302,
+        "trap+alert": 1403,
+        "wrong+alert": 1174
+      },
+      "failures": {
+        "count": 2789,
+        "of": 20000,
+        "rate": 0.13945,
+        "interval": [
+          0.134718,
+          0.14432
+        ]
+      },
+      "failures_without_alert": {
+        "count": 0,
+        "of": 20000,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.000192
+        ]
+      },
+      "failures_without_alert_by_group": {},
+      "registers": {}
+    },
+    {
+      "program": "crc",
+      "kind": "same bit of both cores, same instant",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 0,
+      "outcomes": {
+        "correct+alert": 2922,
+        "hang": 4,
+        "hang+alert": 182,
+        "latent": 11693,
+        "masked": 3418,
+        "trap": 17,
+        "trap+alert": 945,
+        "wrong": 14,
+        "wrong+alert": 805
+      },
+      "failures": {
+        "count": 1967,
+        "of": 20000,
+        "rate": 0.09835,
+        "interval": [
+          0.0943,
+          0.102555
+        ]
+      },
+      "failures_without_alert": {
+        "count": 35,
+        "of": 20000,
+        "rate": 0.00175,
+        "interval": [
+          0.001259,
+          0.002433
+        ]
+      },
+      "failures_without_alert_by_group": {
+        "control registers": 4,
+        "fetch": 31
+      },
+      "registers": {
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q": 30,
+        "u_dut.u_ibex_core.cs_registers_i.u_dcsr_csr.rdata_q": 4,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q": 1
+      }
+    },
+    {
+      "program": "crc",
+      "kind": "same bit of both cores, one cycle apart",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 381,
+      "outcomes": {
+        "correct+alert": 468,
+        "hang": 194,
+        "latent": 12847,
+        "masked": 4726,
+        "trap": 625,
+        "trap+alert": 355,
+        "wrong": 759,
+        "wrong+alert": 26
+      },
+      "failures": {
+        "count": 1959,
+        "of": 20000,
+        "rate": 0.09795,
+        "interval": [
+          0.093907,
+          0.102147
+        ]
+      },
+      "failures_without_alert": {
+        "count": 1578,
+        "of": 20000,
+        "rate": 0.0789,
+        "interval": [
+          0.075244,
+          0.082718
+        ]
+      },
+      "failures_without_alert_by_group": {
+        "control registers": 21,
+        "decode and control": 51,
+        "fetch": 1073,
+        "load and store": 33,
+        "multiply and divide": 1,
+        "write-back": 399
+      },
+      "registers": {
+        "u_dut.u_ibex_core.if_stage_i.instr_rdata_id_o": 311,
+        "u_dut.u_ibex_core.wb_stage_i.g_writeback_stage.rf_wdata_wb_q": 300,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fetch_addr_q": 248,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q": 168,
+        "u_dut.u_ibex_core.if_stage_i.instr_rdata_alu_id_o": 142,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.instr_addr_q": 70,
+        "u_dut.u_ibex_core.wb_stage_i.g_writeback_stage.rf_waddr_wb_q": 50,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q": 35,
+        "u_dut.u_ibex_core.id_stage_i.controller_i.ctrl_fsm_cs": 32,
+        "u_dut.u_ibex_core.load_store_unit_i.ls_fsm_cs": 31,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.branch_discard_q": 22,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.rdata_outstanding_q": 20
+      }
+    },
+    {
+      "program": "crc",
+      "kind": "lockstep block first, then a harmful flip",
+      "injected": 19338,
+      "failures_with_alert_before_second_flip": 11562,
+      "outcomes": {
+        "hang+alert": 1405,
+        "trap+alert": 9549,
+        "wrong+alert": 8384
+      },
+      "failures": {
+        "count": 19338,
+        "of": 19338,
+        "rate": 1.0,
+        "interval": [
+          0.999801,
+          1.0
+        ]
+      },
+      "failures_without_alert": {
+        "count": 0,
+        "of": 19338,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.000199
+        ]
+      },
+      "failures_without_alert_by_group": {},
+      "registers": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "two random flips",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 2113,
+      "outcomes": {
+        "correct+alert": 11240,
+        "hang+alert": 164,
+        "latent": 5205,
+        "masked": 426,
+        "trap+alert": 2135,
+        "wrong+alert": 830
+      },
+      "failures": {
+        "count": 3129,
+        "of": 20000,
+        "rate": 0.15645,
+        "interval": [
+          0.151481,
+          0.161551
+        ]
+      },
+      "failures_without_alert": {
+        "count": 0,
+        "of": 20000,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.000192
+        ]
+      },
+      "failures_without_alert_by_group": {},
+      "registers": {}
+    },
+    {
+      "program": "matrix",
+      "kind": "same bit of both cores, same instant",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 0,
+      "outcomes": {
+        "correct+alert": 2771,
+        "hang": 4,
+        "hang+alert": 93,
+        "latent": 11169,
+        "masked": 3806,
+        "trap": 20,
+        "trap+alert": 1311,
+        "wrong": 39,
+        "wrong+alert": 787
+      },
+      "failures": {
+        "count": 2254,
+        "of": 20000,
+        "rate": 0.1127,
+        "interval": [
+          0.108392,
+          0.117157
+        ]
+      },
+      "failures_without_alert": {
+        "count": 63,
+        "of": 20000,
+        "rate": 0.00315,
+        "interval": [
+          0.002463,
+          0.004028
+        ]
+      },
+      "failures_without_alert_by_group": {
+        "control registers": 1,
+        "fetch": 47,
+        "load and store": 3,
+        "multiply and divide": 12
+      },
+      "registers": {
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q": 30,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.rdata_outstanding_q": 13,
+        "u_dut.u_ibex_core.ex_block_i.genblk3.gen_multdiv_fast.multdiv_i.gen_mult_single_cycle.mult_state_q": 12,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.branch_discard_q": 3,
+        "u_dut.u_ibex_core.load_store_unit_i.ls_fsm_cs": 3,
+        "u_dut.u_ibex_core.cs_registers_i.u_dcsr_csr.rdata_q": 1,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q": 1
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "same bit of both cores, one cycle apart",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 373,
+      "outcomes": {
+        "correct+alert": 452,
+        "hang": 99,
+        "latent": 12470,
+        "masked": 5008,
+        "trap": 919,
+        "trap+alert": 342,
+        "wrong": 679,
+        "wrong+alert": 31
+      },
+      "failures": {
+        "count": 2070,
+        "of": 20000,
+        "rate": 0.1035,
+        "interval": [
+          0.099354,
+          0.107798
+        ]
+      },
+      "failures_without_alert": {
+        "count": 1697,
+        "of": 20000,
+        "rate": 0.08485,
+        "interval": [
+          0.081067,
+          0.088792
+        ]
+      },
+      "failures_without_alert_by_group": {
+        "control registers": 19,
+        "decode and control": 56,
+        "fetch": 1208,
+        "load and store": 61,
+        "multiply and divide": 17,
+        "write-back": 336
+      },
+      "registers": {
+        "u_dut.u_ibex_core.if_stage_i.instr_rdata_id_o": 362,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q": 276,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fetch_addr_q": 272,
+        "u_dut.u_ibex_core.wb_stage_i.g_writeback_stage.rf_wdata_wb_q": 224,
+        "u_dut.u_ibex_core.if_stage_i.instr_rdata_alu_id_o": 103,
+        "u_dut.u_ibex_core.wb_stage_i.g_writeback_stage.rf_waddr_wb_q": 59,
+        "u_dut.u_ibex_core.id_stage_i.controller_i.ctrl_fsm_cs": 44,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.rdata_outstanding_q": 42,
+        "u_dut.u_ibex_core.load_store_unit_i.ls_fsm_cs": 41,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.instr_addr_q": 37,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q": 31,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.branch_discard_q": 24
+      }
+    },
+    {
+      "program": "matrix",
+      "kind": "lockstep block first, then a harmful flip",
+      "injected": 19338,
+      "failures_with_alert_before_second_flip": 11714,
+      "outcomes": {
+        "hang+alert": 1113,
+        "trap+alert": 13066,
+        "wrong+alert": 5159
+      },
+      "failures": {
+        "count": 19338,
+        "of": 19338,
+        "rate": 1.0,
+        "interval": [
+          0.999801,
+          1.0
+        ]
+      },
+      "failures_without_alert": {
+        "count": 0,
+        "of": 19338,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.000199
+        ]
+      },
+      "failures_without_alert_by_group": {},
+      "registers": {}
+    },
+    {
+      "program": "sort",
+      "kind": "two random flips",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 2418,
+      "outcomes": {
+        "correct+alert": 10973,
+        "hang+alert": 63,
+        "latent": 4811,
+        "masked": 586,
+        "trap+alert": 1892,
+        "wrong+alert": 1675
+      },
+      "failures": {
+        "count": 3630,
+        "of": 20000,
+        "rate": 0.1815,
+        "interval": [
+          0.17622,
+          0.186903
+        ]
+      },
+      "failures_without_alert": {
+        "count": 0,
+        "of": 20000,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.000192
+        ]
+      },
+      "failures_without_alert_by_group": {},
+      "registers": {}
+    },
+    {
+      "program": "sort",
+      "kind": "same bit of both cores, same instant",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 0,
+      "outcomes": {
+        "correct+alert": 2817,
+        "hang": 27,
+        "hang+alert": 53,
+        "latent": 9799,
+        "masked": 4936,
+        "trap": 185,
+        "trap+alert": 1166,
+        "wrong": 334,
+        "wrong+alert": 683
+      },
+      "failures": {
+        "count": 2448,
+        "of": 20000,
+        "rate": 0.1224,
+        "interval": [
+          0.11793,
+          0.127015
+        ]
+      },
+      "failures_without_alert": {
+        "count": 546,
+        "of": 20000,
+        "rate": 0.0273,
+        "interval": [
+          0.025131,
+          0.029651
+        ]
+      },
+      "failures_without_alert_by_group": {
+        "control registers": 8,
+        "fetch": 423,
+        "load and store": 4,
+        "multiply and divide": 111
+      },
+      "registers": {
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q": 352,
+        "u_dut.u_ibex_core.ex_block_i.genblk3.gen_multdiv_fast.multdiv_i.op_numerator_q": 76,
+        "u_dut.u_ibex_core.if_stage_i.instr_rdata_id_o": 36,
+        "u_dut.u_ibex_core.ex_block_i.genblk3.gen_multdiv_fast.multdiv_i.md_state_q": 21,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.rdata_outstanding_q": 14,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.err_q": 8,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.branch_discard_q": 7,
+        "u_dut.u_ibex_core.ex_block_i.genblk3.gen_multdiv_fast.multdiv_i.gen_mult_single_cycle.mult_state_q": 7,
+        "u_dut.u_ibex_core.ex_block_i.genblk3.gen_multdiv_fast.multdiv_i.div_counter_q": 7,
+        "u_dut.u_ibex_core.cs_registers_i.u_dcsr_csr.rdata_q": 6,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q": 6,
+        "u_dut.u_ibex_core.load_store_unit_i.ls_fsm_cs": 4
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "same bit of both cores, one cycle apart",
+      "injected": 20000,
+      "failures_with_alert_before_second_flip": 338,
+      "outcomes": {
+        "correct+alert": 438,
+        "hang": 98,
+        "latent": 11124,
+        "masked": 6025,
+        "trap": 994,
+        "trap+alert": 309,
+        "wrong": 983,
+        "wrong+alert": 29
+      },
+      "failures": {
+        "count": 2413,
+        "of": 20000,
+        "rate": 0.12065,
+        "interval": [
+          0.116209,
+          0.125237
+        ]
+      },
+      "failures_without_alert": {
+        "count": 2075,
+        "of": 20000,
+        "rate": 0.10375,
+        "interval": [
+          0.0996,
+          0.108052
+        ]
+      },
+      "failures_without_alert_by_group": {
+        "control registers": 21,
+        "decode and control": 282,
+        "fetch": 1439,
+        "load and store": 47,
+        "multiply and divide": 126,
+        "write-back": 160
+      },
+      "registers": {
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.rdata_q": 493,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fetch_addr_q": 315,
+        "u_dut.u_ibex_core.if_stage_i.instr_rdata_id_o": 282,
+        "u_dut.u_ibex_core.id_stage_i.imd_val_q": 243,
+        "u_dut.u_ibex_core.if_stage_i.instr_rdata_alu_id_o": 120,
+        "u_dut.u_ibex_core.wb_stage_i.g_writeback_stage.rf_wdata_wb_q": 110,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.instr_addr_q": 76,
+        "u_dut.u_ibex_core.ex_block_i.genblk3.gen_multdiv_fast.multdiv_i.op_numerator_q": 72,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fifo_i.valid_q": 35,
+        "u_dut.u_ibex_core.load_store_unit_i.ls_fsm_cs": 33,
+        "u_dut.u_ibex_core.id_stage_i.controller_i.ctrl_fsm_cs": 33,
+        "u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.rdata_outstanding_q": 32
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "lockstep block first, then a harmful flip",
+      "injected": 19338,
+      "failures_with_alert_before_second_flip": 11848,
+      "outcomes": {
+        "hang+alert": 178,
+        "trap+alert": 9887,
+        "wrong+alert": 9273
+      },
+      "failures": {
+        "count": 19338,
+        "of": 19338,
+        "rate": 1.0,
+        "interval": [
+          0.999801,
+          1.0
+        ]
+      },
+      "failures_without_alert": {
+        "count": 0,
+        "of": 19338,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.000199
+        ]
+      },
+      "failures_without_alert_by_group": {},
+      "registers": {}
+    }
+  ],
+  "data_origin": "simulation",
+  "seed": 42,
+  "ibex_commit": "33741b2936d0e9f2f9b5394cabd9daf6dc861fe0",
+  "harness_sha256": {
+    "driver.cpp": "0b30e0a4120a880798b572b943c4506b49ccacff37b2b487567fa8b9b5b78e84",
+    "reaction.h": "6fb7fd62fad3582817ea173403703c69cdacb46ae6c42ad9ee48aaf71fb944fc",
+    "harness.sv": "b434bb510b210583f1becc994ff0e4d184cdf48cdfd0262d0f24d9b22520549b",
+    "run.py": "cf9bf904c10da09a8dfd066f12b42e9b059f3bbab500e40a7f5b9964b9b1fd96",
+    "reaction.py": "d146c0125e7cc8315b3dae4fa2b400704b2ad8421b39d0383fc5a26c649b892f",
+    "memory.py": "e008c887ea8602560797fc9bc83087da6eae65241162fc6841026d9db053d446",
+    "compile.py": "f7ed6aae6646fbb2c2adb7c1fa7d09b2b326497ba09de759a0518f61a094a39a",
+    "programs/main.c": "52e57aa128398abdd9f3c32db02875144f84d9af0a49e49e9d6ffec0511ceb20",
+    "programs/resume.c": "232326af1307605133cfa9d511a5b4819dbc1f686c40d3f741da8c19596bedac",
+    "programs/paths.c": "b01e835ede80330f3bd70a318c472318a08a57718ce280850c37c3161b99bacd"
+  }
+}

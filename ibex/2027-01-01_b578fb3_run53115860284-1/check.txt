@@ -1,0 +1,8 @@
+flip-flops: 5586, plus 196 that nothing reads (see crosscheck): {'u_dut.gen_lockstep.u_ibex_lockstep.shadow_inputs_q': 149, 'u_dut.gen_lockstep.u_ibex_lockstep.u_prim_rst_shadow_set_flop.q_o': 3, 'u_dut.gen_lockstep.u_ibex_lockstep.u_shadow_core.cs_registers_i.u_dcsr_csr.rdata_q': 1, 'u_dut.gen_lockstep.u_ibex_lockstep.u_shadow_core.id_stage_i.imd_val_q': 2, 'u_dut.gen_lockstep.u_ibex_lockstep.u_shadow_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fetch_addr_q': 2, 'u_dut.gen_lockstep.u_ibex_lockstep.u_shadow_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.stored_addr_q': 2, 'u_dut.gen_lockstep.u_ibex_lockstep.u_shadow_core.if_stage_i.instr_rdata_alu_id_o': 15, 'u_dut.u_ibex_core.cs_registers_i.u_dcsr_csr.rdata_q': 1, 'u_dut.u_ibex_core.id_stage_i.imd_val_q': 2, 'u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.fetch_addr_q': 2, 'u_dut.u_ibex_core.if_stage_i.gen_prefetch_buffer.prefetch_buffer_i.stored_addr_q': 2, 'u_dut.u_ibex_core.if_stage_i.instr_rdata_alu_id_o': 15}
+groups: {'clock control': 7, 'delay and comparison': 1667, 'shadow register file': 224, 'shadow core': 1332, 'register file': 1024, 'control registers': 538, 'multiply and divide': 74, 'decode and control': 117, 'fetch': 387, 'load and store': 70, 'write-back': 146}
+crc {'cycles': '4830', 'stores': '16', 'trace': '89d11a7aa6a0cff2'} [634735369, 2612606319, 1282605862, 2212866915]
+matrix {'cycles': '2814', 'stores': '72', 'trace': 'bc6af71dfc15938d'} [1426350106, 2331881015, 4112172808, 141698665]
+sort {'cycles': '2830', 'stores': '151', 'trace': '40b8e2bad0cf50b8'} [9920, 12557, 49437, 97132]
+comparison register: 494 bits flipped, 494 raise the alert in the next cycle
+lockstep block: 4000 faults, 0 disturb the main core
+all checks passed

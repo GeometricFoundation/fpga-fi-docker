@@ -1,0 +1,7 @@
+crc: fault-free traces 89d11a7aa6a0cff2 89d11a7aa6a0cff2
+  500 faults, 248 change an output or alert, 0 disagreements, 0 not reachable
+matrix: fault-free traces bc6af71dfc15938d bc6af71dfc15938d
+  500 faults, 247 change an output or alert, 0 disagreements, 0 not reachable
+sort: fault-free traces 40b8e2bad0cf50b8 40b8e2bad0cf50b8
+  500 faults, 254 change an output or alert, 0 disagreements, 0 not reachable
+unread flip-flops: 196 faults, 0 change an output or alert, 0 not reachable

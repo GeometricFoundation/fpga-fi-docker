@@ -1,0 +1,487 @@
+{
+  "schema": "fpga-fi-ibex-memory/v1",
+  "fault_model": "wrong bits in one stored word, flips in the processor, wrong inputs, or a cell or flip-flop stuck for good",
+  "results": [
+    {
+      "program": "sort",
+      "kind": "one bit",
+      "system": "backup, check bits, watchdog, twin path",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11107,
+      "outcomes": {
+        "recovered": 2813,
+        "right, no restart": 187
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 187,
+        "1": 2813
+      },
+      "extra_cycles": {
+        "median": 9728,
+        "max": 9728
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "one bit",
+      "system": "three sources, torus",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "recovered": 2934,
+        "right, found by the round after the end": 66
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 66,
+        "1": 2934
+      },
+      "extra_cycles": {
+        "median": 6144,
+        "max": 13823
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "two adjacent bits of a word",
+      "system": "backup, correction",
+      "injected": 3000,
+      "words": {
+        "program": 143,
+        "data": 0
+      },
+      "cycles": 3528,
+      "outcomes": {
+        "recovered": 2615,
+        "right, no restart": 385
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 385,
+        "1": 2615
+      },
+      "extra_cycles": {
+        "median": 1956,
+        "max": 2194
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "two adjacent bits of a word",
+      "system": "paranoid, no check bits, torus",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "recovered": 2906,
+        "right, found by the round after the end": 94
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 94,
+        "1": 2906
+      },
+      "extra_cycles": {
+        "median": 6144,
+        "max": 14307
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "one bit, in memory and backup",
+      "system": "backup, check bits, watchdog, twin path",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11107,
+      "outcomes": {
+        "recovered": 2797,
+        "right, no restart": 203
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 203,
+        "1": 2797
+      },
+      "extra_cycles": {
+        "median": 10608,
+        "max": 11109
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "one bit, in memory and backup",
+      "system": "three sources, torus",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "recovered": 2921,
+        "right, found by the round after the end": 79
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 79,
+        "1": 2921
+      },
+      "extra_cycles": {
+        "median": 15242,
+        "max": 18825
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "one flip-flop of the processor",
+      "system": "two processors, two memories and a spare",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11174,
+      "outcomes": {
+        "recovered": 1332,
+        "right, no restart": 1668
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1668,
+        "1": 1332
+      },
+      "extra_cycles": {
+        "median": 4242,
+        "max": 9727
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "same flip-flop of both cores, one cycle apart",
+      "system": "backup, check bits, watchdog, twin path",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11107,
+      "outcomes": {
+        "recovered": 350,
+        "right, no restart": 2650
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 2650,
+        "1": 349,
+        "3": 1
+      },
+      "extra_cycles": {
+        "median": 5755,
+        "max": 24442
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "input: one source, one wrong bit once",
+      "system": "paranoid, check bits",
+      "injected": 500,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11269,
+      "outcomes": {
+        "wrong, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "input: one source, wrong value once",
+      "system": "paranoid, check bits",
+      "injected": 500,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11269,
+      "outcomes": {
+        "wrong, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "input: two sources, same wrong value",
+      "system": "paranoid, check bits",
+      "injected": 500,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11269,
+      "outcomes": {
+        "wrong, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "input: all sources, same old record",
+      "system": "paranoid, check bits",
+      "injected": 500,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11269,
+      "outcomes": {
+        "wrong, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "input: all sources, same wrong value that is allowed",
+      "system": "paranoid, check bits",
+      "injected": 500,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11269,
+      "outcomes": {
+        "wrong, no restart": 500
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 500
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "for good: one memory cell stuck",
+      "system": "paranoid, check bits, three sources",
+      "injected": 1000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11269,
+      "outcomes": {
+        "right, no restart": 501,
+        "stopped, no wrong value got out": 499
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 501,
+        "7": 499
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "for good: one flip-flop stuck",
+      "system": "paranoid, check bits, three sources",
+      "injected": 1000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 11269,
+      "outcomes": {
+        "right, no restart": 606,
+        "stopped, no wrong value got out": 394
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 606,
+        "7": 394
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "one wrong address wire, for one access",
+      "system": "same memory, check bits",
+      "injected": 3000,
+      "words": {
+        "program": 140,
+        "data": 0
+      },
+      "cycles": 3674,
+      "outcomes": {
+        "right, no restart": 929,
+        "wrong, no restart": 2071
+      },
+      "hung_without_wrong_value": 773,
+      "restarts": {
+        "0": 3000
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "one wrong address wire, for one access",
+      "system": "paranoid, no check bits, torus",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "recovered": 1830,
+        "right, no restart": 1170
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1170,
+        "1": 1829,
+        "5": 1
+      },
+      "extra_cycles": {
+        "median": 10438,
+        "max": 30276
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "one bit in each of two words",
+      "system": "two processors and a spare, torus",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "recovered": 2986,
+        "right, found by the round after the end": 14
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 14,
+        "1": 2986
+      },
+      "extra_cycles": {
+        "median": 6144,
+        "max": 13823
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "one walker always says closed, and one wrong bit in memory",
+      "system": "two processors and a spare, torus",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "recovered": 2846,
+        "right, found by the round after the end": 154
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 154,
+        "1": 2846
+      },
+      "extra_cycles": {
+        "median": 6144,
+        "max": 13823
+      }
+    },
+    {
+      "program": "sort",
+      "kind": "arbiter: one control bit stuck for good",
+      "system": "two processors and a spare, torus, three arbiters",
+      "injected": 1000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "right, no restart": 1000
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 1000
+      },
+      "extra_cycles": {}
+    },
+    {
+      "program": "sort",
+      "kind": "arbiter: one judge always says yes, and one wrong bit in memory",
+      "system": "two processors and a spare, torus, three arbiters",
+      "injected": 3000,
+      "words": {
+        "program": 294,
+        "data": 4
+      },
+      "cycles": 19366,
+      "outcomes": {
+        "recovered": 2981,
+        "right, found by the round after the end": 19
+      },
+      "hung_without_wrong_value": 0,
+      "restarts": {
+        "0": 19,
+        "1": 2981
+      },
+      "extra_cycles": {
+        "median": 6144,
+        "max": 13823
+      }
+    }
+  ],
+  "data_origin": "simulation",
+  "seed": 42,
+  "ibex_commit": "33741b2936d0e9f2f9b5394cabd9daf6dc861fe0",
+  "harness_sha256": {
+    "driver.cpp": "0b30e0a4120a880798b572b943c4506b49ccacff37b2b487567fa8b9b5b78e84",
+    "reaction.h": "6fb7fd62fad3582817ea173403703c69cdacb46ae6c42ad9ee48aaf71fb944fc",
+    "harness.sv": "b434bb510b210583f1becc994ff0e4d184cdf48cdfd0262d0f24d9b22520549b",
+    "run.py": "cf9bf904c10da09a8dfd066f12b42e9b059f3bbab500e40a7f5b9964b9b1fd96",
+    "reaction.py": "d146c0125e7cc8315b3dae4fa2b400704b2ad8421b39d0383fc5a26c649b892f",
+    "memory.py": "e008c887ea8602560797fc9bc83087da6eae65241162fc6841026d9db053d446",
+    "compile.py": "f7ed6aae6646fbb2c2adb7c1fa7d09b2b326497ba09de759a0518f61a094a39a",
+    "programs/main.c": "52e57aa128398abdd9f3c32db02875144f84d9af0a49e49e9d6ffec0511ceb20",
+    "programs/resume.c": "232326af1307605133cfa9d511a5b4819dbc1f686c40d3f741da8c19596bedac",
+    "programs/paths.c": "b01e835ede80330f3bd70a318c472318a08a57718ce280850c37c3161b99bacd"
+  }
+}
