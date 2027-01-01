@@ -1,0 +1,7 @@
+crc with checkpoints: {'cycles': '5244', 'trace': '7aa8c55b3fa12ff1'} [634735369, 2612606319, 1282605862, 2212866915]
+  300 flips undone at once, 0 leave a trace
+matrix with checkpoints: {'cycles': '4174', 'trace': '26e1ff16f76351a1'} [1426350106, 2331881015, 4112172808, 141698665]
+  300 flips undone at once, 0 leave a trace
+sort with checkpoints: {'cycles': '3674', 'trace': '434efeb108b2ea74'} [9920, 12557, 49437, 97132]
+  300 flips undone at once, 0 leave a trace
+all checks passed

@@ -1,0 +1,64 @@
+matrix, one bit, same memory, no check bits: 40 runs, 0 disagreements
+matrix, one bit, backup, no check bits: 40 runs, 0 disagreements
+matrix, one bit, backup, correction: 40 runs, 0 disagreements
+matrix, one bit, backup, no check bits, watchdog, twin path: 40 runs, 0 disagreements
+matrix, one bit, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, one bit, paranoid, no check bits, torus: 40 runs, 0 disagreements
+matrix, one bit, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, two adjacent bits of a word, same memory, check bits: 40 runs, 0 disagreements
+matrix, two adjacent bits of a word, backup, check bits: 40 runs, 0 disagreements
+matrix, two adjacent bits of a word, backup, check bits, watchdog, twin path: 40 runs, 0 disagreements
+matrix, two adjacent bits of a word, paranoid, no check bits: 40 runs, 0 disagreements
+matrix, two adjacent bits of a word, two processors, two memories and a spare: 40 runs, 0 disagreements
+matrix, two adjacent bits of a word, three sources, torus: 40 runs, 0 disagreements
+matrix, one bit, in memory and backup, backup, no check bits: 40 runs, 0 disagreements
+matrix, one bit, in memory and backup, backup, correction: 40 runs, 0 disagreements
+matrix, one bit, in memory and backup, backup, no check bits, watchdog, twin path: 40 runs, 0 disagreements
+matrix, one bit, in memory and backup, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, one bit, in memory and backup, paranoid, no check bits, torus: 40 runs, 0 disagreements
+matrix, one bit, in memory and backup, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, one flip-flop of the processor, backup, check bits, watchdog, twin path: 40 runs, 0 disagreements
+matrix, one flip-flop of the processor, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, one flip-flop of the processor, paranoid, no check bits, torus: 40 runs, 0 disagreements
+matrix, one flip-flop of the processor, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, same flip-flop of both cores, one cycle apart, backup, check bits, watchdog: 40 runs, 0 disagreements
+matrix, same flip-flop of both cores, one cycle apart, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, same flip-flop of both cores, one cycle apart, paranoid, no check bits, torus: 40 runs, 0 disagreements
+matrix, same flip-flop of both cores, one cycle apart, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, input: one source, one wrong bit once, paranoid, check bits, two sources: 40 runs, 0 disagreements
+matrix, input: one source, one wrong bit always, paranoid, check bits: 40 runs, 0 disagreements
+matrix, input: one source, one wrong bit always, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, input: one source, wrong value once, paranoid, check bits, two sources: 40 runs, 0 disagreements
+matrix, input: one source, wrong value always, paranoid, check bits: 40 runs, 0 disagreements
+matrix, input: one source, wrong value always, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, input: two sources, same wrong value, paranoid, check bits, two sources: 40 runs, 0 disagreements
+matrix, input: all sources, same wrong bit on the wire, paranoid, check bits: 40 runs, 0 disagreements
+matrix, input: all sources, same wrong bit on the wire, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, input: all sources, same old record, paranoid, check bits, two sources: 40 runs, 0 disagreements
+matrix, input: all sources, same wrong value of any size, paranoid, check bits: 40 runs, 0 disagreements
+matrix, input: all sources, same wrong value of any size, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, input: all sources, same wrong value that is allowed, paranoid, check bits, two sources: 40 runs, 0 disagreements
+matrix, input: one bit after the check, on the way to one path, paranoid, check bits: 40 runs, 0 disagreements
+matrix, input: one bit after the check, on the way to one path, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, for good: one memory cell stuck, two processors, two memories: 40 runs, 0 disagreements
+matrix, for good: one memory cell stuck, paranoid, no check bits, torus: 40 runs, 0 disagreements
+matrix, for good: one memory cell stuck, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, for good: one flip-flop stuck, two processors, two memories: 40 runs, 0 disagreements
+matrix, for good: one flip-flop stuck, paranoid, no check bits, torus: 40 runs, 0 disagreements
+matrix, for good: one flip-flop stuck, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, one wrong address wire, for one access, backup, check bits: 40 runs, 0 disagreements
+matrix, one wrong address wire, for one access, paranoid, no check bits: 40 runs, 0 disagreements
+matrix, one wrong address wire, for one access, two processors, two memories and a spare: 40 runs, 0 disagreements
+matrix, one wrong address wire, for one access, three sources, torus: 40 runs, 0 disagreements
+matrix, one bit in each of two words, paranoid, check bits, three sources: 40 runs, 0 disagreements
+matrix, one bit in each of two words, three sources, torus: 40 runs, 0 disagreements
+matrix, one bit of the total that a walker expects, paranoid, no check bits, torus: 40 runs, 0 disagreements
+matrix, one bit of the total that a walker expects, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, one walker always says closed, and one wrong bit in memory, three sources, torus: 40 runs, 0 disagreements
+matrix, arbiter: one control bit, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, arbiter: one bit of a value it holds, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, arbiter: one control bit stuck for good, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, arbiter: same control bit in two of three copies, two processors and a spare, torus, three arbiters: 40 runs, 0 disagreements
+matrix, arbiter: one judge always says no, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, arbiter: one judge always says yes, and one wrong bit in memory, two processors and a spare, torus: 40 runs, 0 disagreements
+matrix, arbiter: two of three judges always say yes, and one wrong bit in memory, two processors and a spare, torus, three arbiters: 40 runs, 0 disagreements
